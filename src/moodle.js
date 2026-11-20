@@ -167,6 +167,38 @@ export class Moodle {
     return u;
   }
 
+  /** Descarga un archivo de Moodle a memoria (sin guardarlo en disco). */
+  async bajar(fileurl) {
+    const res = await fetch(this.urlArchivo(fileurl));
+    if (!res.ok) throw new MoodleError(`HTTP ${res.status} al descargar el archivo`, "http");
+    if ((res.headers.get("content-type") ?? "").includes("application/json")) {
+      const err = await res.json();
+      throw new MoodleError(`No se pudo descargar: ${err.error ?? err.message ?? JSON.stringify(err)}`, err.errorcode);
+    }
+    return Buffer.from(await res.arrayBuffer());
+  }
+
+  /**
+   * Sube archivos al área de borrador privada del usuario (nadie más la ve).
+   * Devuelve el itemid del borrador, que luego se adjunta a una entrega o publicación.
+   */
+  async subirBorrador(archivos, itemid = 0) {
+    for (const { nombre, datos } of archivos) {
+      const form = new FormData();
+      form.append("token", this.token);
+      form.append("filearea", "draft");
+      form.append("itemid", String(itemid));
+      form.append("filepath", "/");
+      form.append("file_1", new Blob([datos]), nombre);
+      const res = await fetch(`${this.url}/webservice/upload.php`, { method: "POST", body: form });
+      if (!res.ok) throw new MoodleError(`HTTP ${res.status} al subir ${nombre}`, "http");
+      const r = await res.json();
+      if (!Array.isArray(r) || r.error) throw new MoodleError(`No se pudo subir ${nombre}: ${r.error ?? JSON.stringify(r)}`, r.errorcode ?? "upload");
+      itemid = r[0].itemid;
+    }
+    return itemid;
+  }
+
   async descargar(fileurl, nombre) {
     const res = await fetch(this.urlArchivo(fileurl));
     if (!res.ok) throw new MoodleError(`HTTP ${res.status} al descargar el archivo`, "http");

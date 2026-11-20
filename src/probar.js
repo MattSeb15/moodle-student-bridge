@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 
 const servidor = fileURLToPath(new URL("./index.js", import.meta.url));
 const cliente = new Client({ name: "probar", version: "0.0.0" });
-await cliente.connect(new StdioClientTransport({ command: process.execPath, args: [servidor] }));
+await cliente.connect(new StdioClientTransport({ command: process.execPath, args: [servidor], env: { ...process.env } }));
 
 const { tools } = await cliente.listTools();
 console.log(`Herramientas: ${tools.map((t) => t.name).join(", ")}\n`);

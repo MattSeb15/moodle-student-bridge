@@ -7,8 +7,9 @@ Está pensado para estudiantes cuya universidad **no les da un token de API**: u
 la **app móvil oficial de Moodle** (servicio `moodle_mobile_app`), que cualquier alumno puede obtener
 con su propia cuenta. Funciona con cualquier Moodle que tenga la app móvil habilitada.
 
-> Proyecto independiente; no está afiliado a Moodle Pty Ltd. **Solo lee**: nunca entrega tareas ni
-> modifica nada en tu Moodle.
+> Proyecto independiente; no está afiliado a Moodle Pty Ltd. **Por defecto solo lee.** El
+> [modo escritura](#modo-escritura-opcional) (entregar, editar y borrar entregas, mensajes, foros)
+> hay que activarlo a propósito y siempre pide confirmación.
 
 ## Herramientas MCP
 
@@ -75,6 +76,47 @@ npm run probar    # prueba: tu usuario y lo que vence esta semana
 claude mcp add moodle-student --scope user -- node /ruta/a/moodle-student-bridge/src/index.js
 ```
 
+## Modo escritura (opcional)
+
+Con `MOODLE_ESCRITURA=1` (o la casilla *Enable write mode* en Claude Desktop) aparecen herramientas
+para **modificar** tu Moodle:
+
+| Herramienta | Qué prepara |
+|---|---|
+| `preparar_entrega` | Entregar o **editar** una tarea: archivos locales y/o texto en línea, modo `reemplazar` o `agregar` |
+| `preparar_borrado_entrega` | **Eliminar** tu entrega |
+| `preparar_mensaje` | Mensaje privado (`"yo"` = tus notas personales, un id de conversación o un nombre) |
+| `preparar_publicacion_foro` | Responder en una discusión o abrir una nueva |
+| `preparar_edicion_foro` / `preparar_borrado_foro` | Editar o borrar un mensaje tuyo |
+| `confirmar` | Ejecuta lo preparado con su código |
+| `historial_acciones` | Lo que se ejecutó desde tu equipo |
+
+**Siempre en dos pasos:**
+
+1. `preparar_*` **solo lee y comprueba**, sin cambiar nada. Devuelve un resumen de lo que va a pasar
+   y un código de confirmación (6 caracteres, un solo uso, caduca en 10 min). Si algo lo impide, no
+   hay código.
+2. `confirmar` con ese código **vuelve a comprobar todo con datos frescos** y recién entonces ejecuta.
+   Si la situación cambió (p. ej. la tarea cerró), cancela sin enviar nada.
+
+**Qué comprueba antes de una entrega:**
+
+- Si la tarea **admite entrega en línea** (algunas están "abiertas" pero se entregan en clase).
+- Si **ya abrió**, si pasó la **fecha límite de corte**, si el profesor la **bloqueó**, o si Moodle ya
+  **no permite editarla** (p. ej. enviada para calificar en tareas con borradores).
+- **Estado actual** (sin entregar / borrador / enviada / reabierta) y si **ya fue calificada**.
+- **Entrega tardía**: avisa si la fecha de entrega ya pasó.
+- **Entrega grupal**: avisa que afecta a todo el grupo; bloquea si exige grupo y no tienes.
+- **Borradores**: si al guardar queda enviada directamente o si después ya no podrás editar.
+- **Intentos**: intento actual, máximo y cómo se reabre.
+- **Tiempo límite**: avisa que se inicia el temporizador.
+- **Declaración de entrega**: la muestra y exige aceptarla.
+- **Archivos**: cantidad máxima, tamaño, tipos permitidos (incluye grupos como `archive` o
+  `document`), archivos vacíos o con nombre repetido, y qué archivos actuales se **eliminarán**.
+
+El historial se guarda en `~/.moodle-student-bridge/historial.jsonl` (configurable con
+`MOODLE_HISTORIAL`) y nunca incluye el token.
+
 ## 3. Recordatorios en el celular (opcional)
 
 Usa [ntfy](https://ntfy.sh): gratis y sin cuenta.
@@ -113,6 +155,8 @@ usa tu propio servidor con `NTFY_SERVER` y `NTFY_TOKEN`.
 | `MOODLE_DESCARGAS` | Carpeta para archivos descargados (por defecto `~/Downloads/moodle-student-bridge`) |
 | `NTFY_TOPIC`, `NTFY_SERVER`, `NTFY_TOKEN` | Recordatorios |
 | `RECORDAR_HORAS`, `INTERVALO_MIN` | Cuándo avisar (por defecto `24,3` y `60`) |
+| `MOODLE_ESCRITURA` | `1` para activar el modo escritura (por defecto desactivado) |
+| `MOODLE_HISTORIAL` | Archivo del historial de acciones de escritura |
 
 Las variables de entorno tienen prioridad sobre el `.env`.
 

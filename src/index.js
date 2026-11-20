@@ -8,6 +8,7 @@ import { z } from "zod";
 import { extractText, getDocumentProxy } from "unpdf";
 import { Moodle, MoodleError, cargarEnv, fecha, faltan, htmlATexto, normalizar, textoOffice } from "./moodle.js";
 import { formatearEvento, resumen } from "./resumen.js";
+import { analizarTarea, describirEntrega, registrarEscritura } from "./escritura.js";
 
 cargarEnv();
 
@@ -16,7 +17,17 @@ const MAX_TEXTO = 60_000;
 let _moodle;
 const moodle = () => (_moodle ??= new Moodle({ url: process.env.MOODLE_URL, token: process.env.MOODLE_TOKEN }));
 
-const server = new McpServer({ name: "moodle-student-bridge", version: "0.2.0" });
+const server = new McpServer(
+  { name: "moodle-student-bridge", version: "0.3.0" },
+  {
+    instructions:
+      "Herramientas para el Moodle del estudiante. Las de lectura se pueden usar libremente. " +
+      "Si existen herramientas preparar_* (modo escritura activado): NUNCA llames a `confirmar` por iniciativa propia. " +
+      "Muestra al usuario el resumen completo de preparar_* (avisos y bloqueos incluidos) y llama a `confirmar` solo " +
+      "después de que el usuario apruebe explícitamente esa acción concreta. Si la tarea pide declaración de entrega, " +
+      "muéstrasela y pide que la acepte antes de usar aceptar_declaracion=true.",
+  },
+);
 
 const texto = (t) => ({ content: [{ type: "text", text: t }] });
 
@@ -264,11 +275,11 @@ herramienta(
     if (t.introattachments?.length) partes.push("", "## Archivos adjuntos (usa leer_archivo)", listaArchivos(t.introattachments));
 
     try {
-      const s = await moodle().llamar("mod_assign_get_submission_status", { assignid: t.id });
-      const ent = s.lastattempt?.submission ?? s.lastattempt?.teamsubmission;
-      const estados = { new: "sin entregar", draft: "borrador (no enviado)", submitted: "enviada", reopened: "reabierta" };
-      partes.push("", "## Mi entrega", `Estado: ${estados[ent?.status] ?? ent?.status ?? "desconocido"}`);
+      const a = await analizarTarea(moodle(), t);
+      const { s, sub: ent } = a;
+      partes.push("", "## Mi entrega", describirEntrega(a));
       if (s.lastattempt?.gradingstatus) partes.push(`Calificación: ${s.lastattempt.gradingstatus === "graded" ? "calificada" : "sin calificar"}`);
+      if (ent?.timemodified && ent.status !== "new") partes.push(`Última modificación: ${fecha(ent.timemodified)}`);
       for (const p of ent?.plugins ?? []) {
         for (const area of p.fileareas ?? []) if (area.files?.length) partes.push("Archivos enviados:", listaArchivos(area.files));
         for (const ed of p.editorfields ?? []) if (ed.text) partes.push(`Texto enviado:\n${htmlATexto(ed.text)}`);
@@ -373,5 +384,8 @@ herramienta(
     ].join("\n");
   },
 );
+
+// Herramientas que modifican Moodle: solo si el usuario las activa explícitamente.
+if (["1", "true"].includes(process.env.MOODLE_ESCRITURA ?? "")) registrarEscritura({ herramienta, moodle, resolverTarea, resolverCurso });
 
 await server.connect(new StdioServerTransport());

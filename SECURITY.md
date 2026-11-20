@@ -11,7 +11,13 @@ El token de la app móvil da acceso a tu cuenta de Moodle casi como tu contrase�
 
 ## Qué hace y qué no hace este proyecto
 
-- Solo **lee** datos de tu Moodle con tu propio token; no entrega tareas ni cambia nada.
+- Por defecto solo **lee** datos de tu Moodle con tu propio token.
+- El modo escritura (`MOODLE_ESCRITURA=1`) está desactivado por defecto. Cada acción va en dos pasos:
+  una vista previa que solo lee y comprueba, y una confirmación con un código de un solo uso que
+  caduca en 10 minutos y que vuelve a comprobar todo antes de ejecutar. Lo ejecutado queda en un
+  historial local sin el token.
+- Ten presente que el token, por sí solo, permite estas acciones a quien lo tenga, aunque no use
+  este proyecto: protégelo igual que tu contraseña.
 - No envía tus datos a ningún servidor propio. Los únicos destinos son tu Moodle y, si activas los
   recordatorios, el servidor ntfy que elijas.
 - En GitHub Actions no imprime nombres de tareas, cursos ni notas, porque los registros de un repo
