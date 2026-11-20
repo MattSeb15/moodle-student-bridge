@@ -33,7 +33,9 @@ con su propia cuenta. Funciona con cualquier Moodle que tenga la app móvil habi
 
 Cursos y tareas se pueden indicar por id o por parte del nombre (`"fisica"`, `"segundo parcial"`).
 
-Ejemplos: *"¿Qué tengo pendiente esta semana?"*, *"Revisa la tarea del proyecto de Física y hazme
+📖 **[Casos de uso con ejemplos](docs/CASOS_DE_USO.md)**: organizar la semana, entender rúbricas, estudiar con los PDFs del curso, revisar tu trabajo antes de entregar, grupos y más.
+
+Ejemplos rápidos: *"¿Qué tengo pendiente esta semana?"*, *"Revisa la tarea del proyecto de Física y hazme
 un plan según la rúbrica"*, *"Lee el PDF de Leyes de Kepler y resúmelo"*, *"¿Cómo voy en Física?"*, *"¿Con quién me tocó el grupo de Cálculo?"*.
 
 ## 1. Obtener tu token
