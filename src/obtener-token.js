@@ -6,6 +6,7 @@
 
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { createInterface } from "node:readline";
+import { configPublica, decodificarLaunch, enlaceLaunch, nuevoPasaporte, tokenConContrasena } from "./credenciales.js";
 
 const preguntar = (texto, oculto = false) =>
   new Promise((ok) => {
@@ -50,50 +51,56 @@ async function comprobar(url, token) {
   return d;
 }
 
-/** Extrae el token de "moodlemobile://token=BASE64" (o solo el BASE64). */
-function decodificarLaunch(entrada) {
-  const b64 = entrada.replace(/^.*token=/, "").trim();
-  const partes = Buffer.from(b64, "base64").toString("utf8").split(":::");
-  if (partes.length < 2 || !/^[0-9a-f]{32}$/i.test(partes[1])) throw new Error("No parece un enlace moodlemobile:// válido.");
-  return partes[1];
-}
-
 let url = argv[0] || (await preguntar(`URL de tu Moodle${perfil ? ` (${perfil})` : ""} (ej. https://moodle.miuni.edu): `));
 url = url.replace(/\/+$/, "");
 if (!/^https?:\/\//.test(url)) url = `https://${url}`;
 
-console.log(`
+// Detecta solo cómo se entra a este Moodle (Microsoft/Google, formulario o ambos).
+let conf = { sso: [], formulario: true, siteurl: url };
+try {
+  conf = await configPublica(url);
+} catch {}
+let modo;
+if (conf.sso.length && !conf.formulario) {
+  console.log(`\nTu Moodle usa inicio de sesión con ${conf.sso.join(" / ")}.`);
+  modo = "2";
+} else if (!conf.sso.length) {
+  modo = "1";
+} else {
+  console.log(`
 ¿Cómo inicias sesión en Moodle?
   1) Con usuario y contraseña de Moodle
-  2) Con Microsoft / Google / otro inicio de sesión único (SSO)`);
-const modo = await preguntar("Elige 1 o 2: ");
+  2) Con ${conf.sso.join(" / ")}`);
+  modo = await preguntar("Elige 1 o 2: ");
+}
 
 let token;
 if (modo === "1") {
   const username = await preguntar("Usuario: ");
   const password = await preguntar("Contraseña: ", true);
-  const res = await fetch(`${url}/login/token.php`, {
-    method: "POST",
-    body: new URLSearchParams({ username, password, service: "moodle_mobile_app" }),
-  });
-  const d = await res.json();
-  if (!d.token) {
-    console.error(`\nNo se pudo obtener el token: ${d.error ?? JSON.stringify(d)}`);
-    console.error("Si entras con SSO, vuelve a ejecutar y elige la opción 2.");
+  try {
+    token = await tokenConContrasena(url, username, password);
+  } catch (e) {
+    console.error(`\nNo se pudo obtener el token: ${e.message}`);
     process.exit(1);
   }
-  token = d.token;
 } else {
+  const passport = nuevoPasaporte();
   console.log(`
-1. Inicia sesión en Moodle en tu navegador.
-2. Abre las DevTools (F12) → pestaña Network.
-3. Abre este enlace en la misma pestaña:
+1. Abre tu navegador en una computadora (Chrome o Edge) y presiona F12 → pestaña Console.
+2. En esa misma pestaña abre este enlace e inicia sesión:
 
-   ${url}/admin/tool/mobile/launch.php?service=moodle_mobile_app&passport=${Math.floor(Math.random() * 1e6)}&urlscheme=moodlemobile
+   ${enlaceLaunch(conf.siteurl, passport)}
 
-4. Busca la petición que redirige a "moodlemobile://token=..." y copia ese enlace completo.
+3. Al terminar, la consola muestra "Failed to launch 'moodlemobile://token=…'".
+   Copia ese enlace (lo que está entre comillas). También está en Network → launch.php → Location.
 `);
-  token = decodificarLaunch(await preguntar("Pega aquí el enlace moodlemobile://token=...: "));
+  try {
+    token = decodificarLaunch(await preguntar("Pega aquí el enlace moodlemobile://token=…: "), { siteurl: conf.siteurl, passport });
+  } catch (e) {
+    console.error(`\n${e.message}`);
+    process.exit(1);
+  }
 }
 
 try {

@@ -143,7 +143,8 @@ npm run remoto                                   # + un túnel, o despliega el D
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/MattSeb15/moodle-student-bridge)
 
-URL del conector: `https://tu-dominio/mcp/<MOODLE_REMOTO_CLAVE>`. Tu token de Moodle se queda en tu
+Cuando el token caduque, dile a Claude *"conecta Moodle"* y renuévalo desde una página de tu servidor
+(también con Microsoft o Google). URL del conector: `https://tu-dominio/mcp/<MOODLE_REMOTO_CLAVE>`. Tu token de Moodle se queda en tu
 servidor. Los archivos funcionan con **enlaces temporales en el chat**: descargas (sueltas o en ZIP) y
 una página para subir entregas desde el celular. Por defecto solo lectura; en remoto la escritura
 exige **dos** variables: `MOODLE_ESCRITURA=1` y `MOODLE_REMOTO_ESCRITURA=1`. Guía completa: [docs/REMOTO.md](docs/REMOTO.md).

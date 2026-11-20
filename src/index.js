@@ -18,6 +18,7 @@ import { Anonimizador } from "./privacidad.js";
 import { registrarPrompts } from "./prompts.js";
 import { enlaces } from "./enlaces.js";
 import { AVISO, registrarRestringido, restringidoActivo } from "./restringido.js";
+import { claveToken, crearPersistencia } from "./credenciales.js";
 import { createHash } from "node:crypto";
 
 cargarEnv();
@@ -45,11 +46,20 @@ else if (process.env.MOODLE_MODO_RESTRINGIDO === "1")
 const sitios = new Sitios(leerSitios(), { escritura: MODO_ESCRITURA, restringido: MODO_RESTRINGIDO, inicial: process.env.MOODLE_SITIO });
 const moodle = () => sitios.actual();
 
+// Tokens renovados desde la página "Conectar Moodle" (modo remoto): dónde se guardan (Render, archivo o memoria).
+const persistencia = crearPersistencia();
+if (persistencia.tipo === "archivo") {
+  const guardados = await persistencia.cargar();
+  for (const s of sitios.lista) if (guardados[claveToken(s.sufijo)]) sitios.cambiarToken(s.nombre, guardados[claveToken(s.sufijo)]);
+}
+
 /** Explicación práctica para los errores más comunes de conexión. */
 export function ayudaError(e) {
   const c = e?.codigo ?? "";
   if (["invalidtoken", "invalidtokenexception"].includes(c))
-    return "El token no es válido o caducó. Genera uno nuevo con `npx moodle-student-bridge-token` y actualiza MOODLE_TOKEN.";
+    return MODO_REMOTO
+      ? "El token de Moodle no es válido o caducó. Usa la herramienta conectar_moodle: te da un enlace para renovarlo en un minuto."
+      : "El token no es válido o caducó. Genera uno nuevo con `npx moodle-student-bridge-token` y actualiza MOODLE_TOKEN.";
   if (c === "accessexception")
     return "Moodle rechazó el acceso: el token puede haber caducado o el servicio móvil ya no está habilitado para tu cuenta. Prueba `estado_conexion` y, si sigue, genera un token nuevo.";
   if (/enablewsdescription|webservicesnotenabled|servicenotavailable/i.test(c + e?.message))
@@ -71,7 +81,7 @@ const anonimo = new Anonimizador({
 });
 sitios.alCambiar.push(() => (anonimo.listoHasta = 0));
 
-const INFO_SERVIDOR = { name: "moodle-student-bridge", version: "1.8.0" };
+const INFO_SERVIDOR = { name: "moodle-student-bridge", version: "1.9.0" };
 const OPCIONES_SERVIDOR = {
     instructions:
       "Herramientas para el Moodle del estudiante. Las de lectura se pueden usar libremente. " +
@@ -639,6 +649,25 @@ herramienta(
   },
 );
 
+// Renovar el token desde el chat (solo remoto): enlace temporal a la página "Conectar Moodle".
+if (MODO_REMOTO)
+  herramienta(
+    "conectar_moodle",
+    "Renueva el acceso a Moodle cuando el token caduca o hay que cambiarlo: devuelve un enlace temporal (15 min, un solo uso) a una página donde el usuario inicia sesión (Microsoft/Google o usuario y contraseña). La contraseña nunca pasa por el chat.",
+    {},
+    async () => {
+      const s = sitios.buscar(sitios.activo);
+      const l = enlaces.conectar({ sitio: s.nombre });
+      return [
+        `🔑 [Conectar Moodle](${l.url}) · un solo uso, válido 15 min`,
+        "",
+        "Si tu universidad usa Microsoft o Google: la página tiene un botón para iniciar sesión; después hay que copiar un enlace moodlemobile://… y pegarlo (es más fácil desde una computadora).",
+        `Al terminar, el token nuevo se usa al instante${persistencia.tipo === "render" ? " y se guarda en Render (redeploy automático)" : persistencia.tipo === "archivo" ? " y se guarda en el servidor" : "; ⚠ este servidor solo lo guarda en memoria (configura RENDER_API_KEY o MOODLE_DATOS)"}.`,
+        "Muéstrale el enlace al usuario tal cual: es privado.",
+      ].join("\n");
+    },
+  );
+
 // Herramientas que modifican Moodle: solo si el usuario las activa explícitamente.
 const confirmaciones = MODO_ESCRITURA ? registrarEscritura({ herramienta, moodle, resolverTarea, resolverCurso, resolverAlias: (t) => anonimo.resolver(t), remoto: MODO_REMOTO }) : null;
 
@@ -678,7 +707,7 @@ if (MODO_REMOTO) {
     console.log(`MOODLE_REMOTO_CLAVE=${generarClave()}`);
     process.exit(0);
   }
-  await iniciarRemoto(crearServidor, { escritura: MODO_ESCRITURA });
+  await iniciarRemoto(crearServidor, { escritura: MODO_ESCRITURA, conexion: { sitios, persistencia } });
 } else {
   await crearServidor().connect(new StdioServerTransport());
 }

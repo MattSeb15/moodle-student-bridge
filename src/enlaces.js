@@ -79,6 +79,18 @@ export class Enlaces {
     return { id, url: `${this.baseUrl()}/subir/${id}`, expira: this.ahora() + ttl };
   }
 
+  /** Enlace de un solo uso a la página "Conectar Moodle" (renovar el token). */
+  conectar(datos, { ttl = DESCARGA_TTL_MS } = {}) {
+    const id = this._guardar({ clase: "conectar", ...datos, usos: 1, expira: this.ahora() + ttl });
+    return { id, url: `${this.baseUrl()}/conectar/${id}`, expira: this.ahora() + ttl };
+  }
+
+  verConectar(id) {
+    this.limpiar();
+    const e = this.mapa.get(id);
+    return e?.clase === "conectar" ? e : null;
+  }
+
   verSubida(id) {
     this.limpiar();
     const e = this.mapa.get(id);

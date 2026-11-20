@@ -15,6 +15,9 @@ services:
         sync: false
       - key: MOODLE_REMOTO_CLAVE
         sync: false
+      # Opcional: para guardar el token renovado desde la página Conectar Moodle (Account Settings → API Keys).
+      - key: RENDER_API_KEY
+        sync: false
       - key: MOODLE_TZ
         value: America/Guayaquil
       # Para permitir entregas, mensajes y asistencia desde claude.ai, pon ambas en 1 desde el panel.

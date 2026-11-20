@@ -15,7 +15,8 @@ import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { extname } from "node:path";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { isInitializeRequest } from "@modelcontextprotocol/sdk/types.js";
-import { MAX_MEMORIA_SUBIDAS, disposicion, enlaces, urlPublica } from "./enlaces.js";
+import { MAX_MEMORIA_SUBIDAS, disposicion, enlaces, nuevoId, urlPublica } from "./enlaces.js";
+import { claveToken, comprobarToken, configPublica, decodificarLaunch, enlaceLaunch, nuevoPasaporte, tokenConContrasena } from "./credenciales.js";
 import { nombreSeguro } from "./estudio.js";
 
 const escHtml = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -79,6 +80,111 @@ function formularioSubida(id, e, aviso = "") {
 <br><button type="submit">Subir</button></form>
 <p><small>Subir NO entrega la tarea: después vuelve al chat; Claude te mostrará la vista previa y pedirá tu confirmación.</small></p>`,
   );
+}
+
+// ------------------------------------------------------------------ Conectar Moodle (renovar el token)
+
+const formularios = new Map(); // id del formulario → { sitio, passport, expira }
+const limiteConectar = crearLimitador(5); // 5 intentos por minuto…
+const intentosConectar = new Map(); // …y 10 cada 15 min por IP
+function permitidoConectar(ip) {
+  const t = Date.now();
+  const lista = (intentosConectar.get(ip) ?? []).filter((x) => t - x < 15 * 60_000);
+  lista.push(t);
+  intentosConectar.set(ip, lista);
+  return limiteConectar(ip) && lista.length <= 10;
+}
+
+async function leerFormulario(req) {
+  const partes = [];
+  let tam = 0;
+  for await (const c of req) {
+    tam += c.length;
+    if (tam > 16 * 1024) throw Object.assign(new Error("formulario demasiado grande"), { status: 413 });
+    partes.push(c);
+  }
+  return Object.fromEntries(new URLSearchParams(Buffer.concat(partes).toString("utf8")));
+}
+
+async function paginaConectar(ruta, conexion, sitioFijo, aviso = "") {
+  const { sitios } = conexion;
+  const nombre = sitioFijo ?? sitios.activo;
+  const s = sitios.buscar(nombre);
+  let conf = { sso: [], formulario: true, siteurl: s.url, sitename: s.nombre };
+  try {
+    conf = await configPublica(s.url);
+  } catch {}
+  const fid = nuevoId();
+  const passport = nuevoPasaporte();
+  formularios.set(fid, { sitio: s.nombre, passport, siteurl: conf.siteurl, expira: Date.now() + 30 * 60_000 });
+  for (const [k, v] of formularios) if (v.expira < Date.now()) formularios.delete(k);
+  const otros = !sitioFijo && sitios.lista.length > 1 ? `<p><small>Sitio: <b>${escHtml(s.nombre)}</b>. Para otro sitio, cámbialo primero con cambiar_sitio y pide un enlace nuevo.</small></p>` : "";
+  const sso = conf.sso.length
+    ? `<h2 style="font-size:1.05rem">1. Inicia sesión con ${escHtml(conf.sso.join(" / "))}</h2>
+<p><a href="${escHtml(enlaceLaunch(conf.siteurl, passport))}" target="_blank" rel="noopener noreferrer"><b>➜ Iniciar sesión en Moodle</b></a></p>
+<p><small>Al terminar, Moodle intenta abrir la app oficial con un enlace <code>moodlemobile://token=…</code>. Tienes que copiar ese enlace:</small></p>
+<ul><li><small><b>En una computadora (Chrome o Edge):</b> antes de pulsar, abre F12 → pestaña <b>Console</b>. Verás "Failed to launch 'moodlemobile://token=…'": copia lo que está entre comillas. (También aparece en la pestaña Network, en la petición <i>launch.php</i>, cabecera <i>Location</i>.)</small></li>
+<li><small><b>En el celular</b> el navegador no muestra ese enlace: hazlo desde una computadora.</small></li></ul>
+<h2 style="font-size:1.05rem">2. Pega aquí el enlace</h2>
+<textarea name="enlace" rows="3" style="width:100%" placeholder="moodlemobile://token=…" autocomplete="off" spellcheck="false"></textarea>`
+    : "";
+  const clave = conf.formulario
+    ? `${sso ? "<p><small>— o, si tu cuenta tiene contraseña de Moodle —</small></p>" : ""}<p>Usuario<br><input name="usuario" autocomplete="username" style="width:100%"></p>
+<p>Contraseña<br><input name="contrasena" type="password" autocomplete="current-password" style="width:100%"></p>
+<p><small>La contraseña solo se usa para pedirle el token a Moodle: no se guarda en ningún lado.</small></p>`
+    : "";
+  return pagina(
+    "Conectar Moodle",
+    `${aviso}<p>Renueva el acceso de <b>moodle-student-bridge</b> a <b>${escHtml(conf.sitename || s.nombre)}</b>.</p>${otros}
+<form method="post" action="${escHtml(ruta)}"><input type="hidden" name="f" value="${fid}">${sso}${clave}
+<p><label><input type="checkbox" name="otra_cuenta" value="1"> Es otra cuenta de Moodle (cambiar de usuario)</label></p>
+<button type="submit">Conectar</button></form>
+<p><small>Tu token queda solo en tu servidor. La URL del conector de claude.ai no cambia.</small></p>`,
+  );
+}
+
+/** GET/POST /conectar/<id o clave>: renovar el token sin tocar la configuración a mano. */
+async function servirConectar(req, res, ruta, conexion, entrada, ip, log) {
+  if (!conexion) return enviarHtml(res, 404, pagina("No disponible", "<p>Este servidor no permite renovar el token desde la web.</p>"));
+  const sitioFijo = entrada?.sitio;
+  if (req.method === "GET") return enviarHtml(res, 200, await paginaConectar(ruta, conexion, sitioFijo));
+  if (req.method !== "POST") return enviarHtml(res, 405, pagina("Método no permitido", ""));
+  if (!permitidoConectar(ip)) return enviarHtml(res, 429, pagina("Demasiados intentos", '<p class="mal">Espera unos minutos antes de volver a intentarlo.</p>'));
+
+  const f = await leerFormulario(req);
+  const form = formularios.get(f.f ?? "");
+  const reintentar = (msg) => paginaConectar(ruta, conexion, sitioFijo, `<p class="mal">${escHtml(msg)}</p>`).then((h) => enviarHtml(res, 400, h));
+  if (!form || form.expira < Date.now()) return reintentar("El formulario caducó. Vuelve a intentarlo desde esta página.");
+  formularios.delete(f.f);
+  const s = conexion.sitios.buscar(form.sitio);
+  try {
+    let token;
+    if ((f.enlace ?? "").trim()) token = decodificarLaunch(f.enlace, { siteurl: form.siteurl, passport: form.passport });
+    else if (f.usuario && f.contrasena) token = await tokenConContrasena(s.url, f.usuario, f.contrasena);
+    else return reintentar("Pega el enlace moodlemobile://… o escribe tu usuario y contraseña.");
+
+    const nuevo = await comprobarToken(s.url, token);
+    const anterior = s.token ? await comprobarToken(s.url, s.token).catch(() => null) : null;
+    if (anterior && anterior.userid !== nuevo.userid && f.otra_cuenta !== "1")
+      return reintentar(`Ese inicio de sesión es de otra cuenta (${nuevo.fullname}) y el servidor está conectado como ${anterior.fullname}. Si de verdad quieres cambiar de cuenta, marca la casilla.`);
+
+    conexion.sitios.cambiarToken(s.nombre, token);
+    let persistencia;
+    try {
+      persistencia = await conexion.persistencia.guardar(claveToken(s.sufijo), token);
+    } catch (e) {
+      persistencia = `⚠ Se usa ya, pero no se pudo guardar de forma permanente: ${e.message}`;
+    }
+    if (entrada) enlaces.borrar(entrada.id);
+    log(`[remoto] token renovado para el sitio "${s.nombre}" (${conexion.persistencia.tipo})`);
+    return enviarHtml(
+      res,
+      200,
+      pagina("Moodle conectado", `<p class="ok">✔ Conectado como <b>${escHtml(nuevo.fullname)}</b> en ${escHtml(nuevo.sitename)}.</p><p><small>${escHtml(persistencia)}</small></p><p>Ya puedes volver a Claude.</p>`),
+    );
+  } catch (e) {
+    return reintentar(e.message);
+  }
 }
 
 /** GET/POST /subir/<id>: página de subida desde el celular, con las reglas de la tarea. */
@@ -189,7 +295,7 @@ const responder = (res, status, cuerpo, tipo = "text/plain; charset=utf-8") => {
  * Arranca el servidor HTTP.
  * @param crearServidor  () => McpServer   (uno nuevo por sesión)
  */
-export async function iniciarRemoto(crearServidor, { escritura = false, puerto, host, clave, silencioso = false } = {}) {
+export async function iniciarRemoto(crearServidor, { escritura = false, puerto, host, clave, silencioso = false, conexion } = {}) {
   puerto = Number(puerto ?? process.env.PORT ?? process.env.MOODLE_REMOTO_PUERTO ?? 3000);
   host = host ?? process.env.HOST ?? process.env.MOODLE_REMOTO_HOST ?? "127.0.0.1";
   clave = clave ?? process.env.MOODLE_REMOTO_CLAVE;
@@ -227,6 +333,17 @@ export async function iniciarRemoto(crearServidor, { escritura = false, puerto, 
       // Enlaces temporales: el identificador aleatorio del enlace es su propia credencial.
       const enlace = url.pathname.match(/^\/(d|subir)\/([A-Za-z0-9_-]{24})$/);
       if (enlace) return enlace[1] === "d" ? await servirDescarga(enlace[2], res, log) : await servirSubida(enlace[2], req, res);
+      // Conectar Moodle: con un enlace temporal (/conectar/<id>) o con la clave del servidor (/conectar/<clave>).
+      const con = url.pathname.match(/^\/conectar\/([A-Za-z0-9_-]+)$/);
+      if (con) {
+        if (con[1].length === 24) {
+          const e = enlaces.verConectar(con[1]);
+          if (e) return await servirConectar(req, res, url.pathname, conexion, { ...e, id: con[1] }, ip, log);
+          return enviarHtml(res, 404, pagina("Enlace no disponible", '<p class="mal">Este enlace caducó o ya se usó. Pídele a Claude uno nuevo (conectar_moodle).</p>'));
+        }
+        if (mismaClave(con[1], clave)) return await servirConectar(req, res, url.pathname, conexion, null, ip, log);
+        return responder(res, 404, "No encontrado");
+      }
       if (!mismaClave(url.pathname, ruta)) return responder(res, 404, "No encontrado");
       if (hostsPermitidos.length && !hostsPermitidos.includes(String(req.headers.host ?? "").toLowerCase().replace(/:\d+$/, "")))
         return responder(res, 403, "Host no permitido");

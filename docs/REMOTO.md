@@ -117,6 +117,32 @@ servidor ni aparece en el enlace. Los enlaces son de **un solo uso** y caducan a
 app oficial de Moodle (Archivos privados) y pide *"entrega el archivo X de mis archivos privados"*
 (`archivos_privados` + `preparar_entrega` con `privados`). Esto también funciona en modo local.
 
+## Renovar el token sin tocar la configuración
+
+Cuando el token caduca, cualquier herramienta te lo avisa. Pídele a Claude **"conecta Moodle"**: la
+herramienta `conectar_moodle` te da un enlace temporal (15 min, un solo uso) a la página **Conectar
+Moodle** de tu servidor.
+
+- **Si tu universidad usa Microsoft, Google u otro SSO:** la página tiene un botón para iniciar sesión.
+  Después Moodle intenta abrir la app oficial con un enlace `moodlemobile://token=…`: cópialo (en Chrome
+  o Edge aparece en F12 → Console como *Failed to launch 'moodlemobile://…'*) y pégalo en la página. El
+  servidor comprueba que el enlace venga de ese mismo inicio de sesión. Desde el celular el navegador no
+  muestra ese enlace: hazlo desde una computadora.
+- **Si tu Moodle tiene usuario y contraseña:** la página los pide. La contraseña solo se usa para pedirle
+  el token a Moodle; no se guarda.
+- Si el inicio de sesión es de **otra cuenta**, se rechaza salvo que marques la casilla.
+
+El token nuevo se usa **al instante**. Para que sobreviva a reinicios:
+
+- **Render:** crea una API key (Account Settings → API Keys) y agrégala como `RENDER_API_KEY` en
+  Environment. El servidor actualiza `MOODLE_TOKEN` y lanza un redeploy solo.
+  ⚠ La API key de Render da acceso a toda tu cuenta de Render: guárdala solo ahí.
+- **Docker en otro lado:** `MOODLE_DATOS=/datos` con un volumen persistente (se guarda en `token.json`).
+- Sin ninguna de las dos, el token nuevo dura hasta el próximo reinicio.
+
+Si Claude no puede responder, la página también está en `https://tu-dominio/conectar/<MOODLE_REMOTO_CLAVE>`.
+La URL del conector de claude.ai **no cambia**.
+
 ## Qué cambia en remoto
 
 | | Local | Remoto |
@@ -154,4 +180,6 @@ app oficial de Moodle (Archivos privados) y pide *"entrega el archivo X de mis a
 | `HOST` / `MOODLE_REMOTO_HOST` | Interfaz (por defecto `127.0.0.1`; en contenedores `0.0.0.0`) |
 | `MOODLE_REMOTO_HOSTS` | Dominios permitidos en la cabecera Host (anti DNS rebinding) |
 | `MOODLE_REMOTO_LIMITE` | Peticiones por minuto por IP (por defecto 120) |
+| `RENDER_API_KEY` | Para guardar en Render el token renovado desde la página Conectar Moodle |
+| `MOODLE_DATOS` | Carpeta persistente para guardar el token renovado (Docker con volumen) |
 | `MOODLE_REMOTO_ESCRITURA` | `1` para permitir escritura en remoto (además de `MOODLE_ESCRITURA=1`) |

@@ -156,7 +156,8 @@ npm run remoto                                   # + a tunnel, or deploy the Doc
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/MattSeb15/moodle-student-bridge)
 
-Connector URL: `https://your-domain/mcp/<MOODLE_REMOTO_CLAVE>`. Your Moodle token stays on your server.
+When the token expires, ask Claude to *"connect Moodle"* and renew it from a page on your server (Microsoft
+or Google sign-in supported). Connector URL: `https://your-domain/mcp/<MOODLE_REMOTO_CLAVE>`. Your Moodle token stays on your server.
 Files work through **temporary links in the chat**: downloads (single files or a ZIP) and an upload
 page for submissions from your phone. Read-only by default; in remote mode, write mode needs **both**
 `MOODLE_ESCRITURA=1` and `MOODLE_REMOTO_ESCRITURA=1`. Full guide (Spanish): [docs/REMOTO.md](docs/REMOTO.md).

@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.9.0 — 2026-11-20
+
+Renovar el token fácilmente. / Easy token renewal.
+
+- Página **Conectar Moodle** en el servidor remoto: detecta si el Moodle usa Microsoft/Google (SSO) o
+  usuario y contraseña. Con SSO da el enlace oficial de inicio de sesión y verifica la firma del enlace
+  `moodlemobile://` (que venga de ese mismo inicio); la contraseña nunca se guarda; rechaza otra cuenta
+  salvo confirmación; límite de intentos.
+- `conectar_moodle`: enlace temporal de un solo uso a esa página (la clave del conector no aparece en
+  el chat). Los errores de token vencido en remoto llevan a esta herramienta.
+- El token nuevo se usa al instante y se guarda en Render (`RENDER_API_KEY`: actualiza la variable y
+  redespliega), en un archivo (`MOODLE_DATOS`) o en memoria.
+- `npm run token` detecta solo si el Moodle usa SSO y verifica la firma del enlace.
+
 ## 1.8.0 — 2026-11-20
 
 Modo restringido (beta). / Restricted mode (beta).

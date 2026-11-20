@@ -9,12 +9,12 @@ import { Moodle, MoodleError, normalizar } from "./moodle.js";
 
 export function leerSitios(env = process.env) {
   const sitios = [];
-  if (env.MOODLE_URL || env.MOODLE_TOKEN) sitios.push({ nombre: (env.MOODLE_NOMBRE || "principal").trim(), url: env.MOODLE_URL, token: env.MOODLE_TOKEN });
+  if (env.MOODLE_URL || env.MOODLE_TOKEN) sitios.push({ nombre: (env.MOODLE_NOMBRE || "principal").trim(), url: env.MOODLE_URL, token: env.MOODLE_TOKEN, sufijo: "" });
   for (const clave of Object.keys(env).sort()) {
     const m = clave.match(/^MOODLE_URL_([A-Z0-9]+)$/);
     if (!m) continue;
     const sufijo = m[1];
-    sitios.push({ nombre: (env[`MOODLE_NOMBRE_${sufijo}`] || sufijo.toLowerCase()).trim(), url: env[clave], token: env[`MOODLE_TOKEN_${sufijo}`] });
+    sitios.push({ nombre: (env[`MOODLE_NOMBRE_${sufijo}`] || sufijo.toLowerCase()).trim(), url: env[clave], token: env[`MOODLE_TOKEN_${sufijo}`], sufijo });
   }
   const nombres = sitios.map((s) => normalizar(s.nombre));
   const repetido = nombres.find((n, i) => nombres.indexOf(n) !== i);
@@ -29,6 +29,7 @@ export class Sitios {
     this.restringido = restringido;
     this.instancias = new Map();
     this.alCambiar = [];
+    this.anteriores = [];
     this.activo = lista.length ? (inicial ? this.buscar(inicial).nombre : lista[0].nombre) : null;
   }
 
@@ -58,8 +59,18 @@ export class Sitios {
     return s;
   }
 
-  /** Todos los tokens, para ocultarlos de cualquier salida. */
+  /** Cambia el token de un sitio en caliente (p. ej. renovado desde la página Conectar Moodle). */
+  cambiarToken(nombre, token) {
+    const s = this.buscar(nombre);
+    if (s.token) this.anteriores.push(s.token);
+    s.token = token;
+    s.actualizado = Date.now();
+    this.instancias.delete(s.nombre);
+    return s;
+  }
+
+  /** Todos los tokens (actuales y anteriores), para ocultarlos de cualquier salida. */
   tokens() {
-    return this.lista.map((s) => s.token).filter(Boolean);
+    return [...this.lista.map((s) => s.token), ...this.anteriores].filter(Boolean);
   }
 }
