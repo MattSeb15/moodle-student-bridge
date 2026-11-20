@@ -18,7 +18,7 @@ let _moodle;
 const moodle = () => (_moodle ??= new Moodle({ url: process.env.MOODLE_URL, token: process.env.MOODLE_TOKEN }));
 
 const server = new McpServer(
-  { name: "moodle-student-bridge", version: "0.4.0" },
+  { name: "moodle-student-bridge", version: "1.0.0" },
   {
     instructions:
       "Herramientas para el Moodle del estudiante. Las de lectura se pueden usar libremente. " +

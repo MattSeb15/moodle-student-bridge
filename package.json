@@ -1,6 +1,6 @@
 {
   "name": "moodle-student-bridge",
-  "version": "0.4.0",
+  "version": "1.0.0",
   "description": "MCP bridge for students: connect Claude to your Moodle courses, assignments, quizzes, files and grades using your own mobile-app token — no admin-issued API token needed.",
   "keywords": [
     "moodle",
@@ -22,7 +22,10 @@
     "src",
     "manifest.json",
     "README.md",
-    "LICENSE"
+    "README.es.md",
+    "docs",
+    "LICENSE",
+    "CHANGELOG.md"
   ],
   "scripts": {
     "start": "node src/index.js",
@@ -41,5 +44,14 @@
     "fflate": "^0.8.3",
     "unpdf": "^2.2.1",
     "zod": "^4.6.7"
-  }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/MattSeb15/moodle-student-bridge.git"
+  },
+  "homepage": "https://github.com/MattSeb15/moodle-student-bridge#readme",
+  "bugs": {
+    "url": "https://github.com/MattSeb15/moodle-student-bridge/issues"
+  },
+  "author": "MattSeb15"
 }

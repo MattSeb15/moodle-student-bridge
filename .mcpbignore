@@ -1,8 +1,12 @@
+*.mcpb
 .env
 .env.*
-descargas/
-test/
 .github/
-*.mcpb
 .mcp.json
+CHANGELOG.md
+CONTRIBUTING.md
+README.es.md
+descargas/
+docs/
 src/probar.js
+test/

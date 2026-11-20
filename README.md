@@ -1,182 +1,201 @@
 # Moodle Student Bridge
 
-**Conecta a Claude con tu Moodle como estudiante**: entregas, cuestionarios, enunciados, rúbricas,
-archivos, anuncios, notificaciones y calificaciones. Y recordatorios en tu celular.
+🇪🇸 [Leer en español](README.es.md)
 
-Está pensado para estudiantes cuya universidad **no les da un token de API**: usa el mismo token que
-la **app móvil oficial de Moodle** (servicio `moodle_mobile_app`), que cualquier alumno puede obtener
-con su propia cuenta. Funciona con cualquier Moodle que tenga la app móvil habilitada.
+[![CI](https://github.com/MattSeb15/moodle-student-bridge/actions/workflows/ci.yml/badge.svg)](https://github.com/MattSeb15/moodle-student-bridge/actions/workflows/ci.yml)
+[![npm](https://img.shields.io/npm/v/moodle-student-bridge)](https://www.npmjs.com/package/moodle-student-bridge)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-> Proyecto independiente; no está afiliado a Moodle Pty Ltd. **Por defecto solo lee.** El
-> [modo escritura](#modo-escritura-opcional) (entregar, editar y borrar entregas, mensajes, foros)
-> hay que activarlo a propósito y siempre pide confirmación.
+**Connect Claude to your Moodle as a student**: deadlines, assignments, rubrics, quizzes, course
+files, announcements, notifications, grades, classmates and groups. Optional reminders on your phone.
 
-## Herramientas MCP
+Built for students whose university **doesn't give them an API token**. It uses the same token as the
+**official Moodle mobile app** (service `moodle_mobile_app`), which any student can get with their own
+account. It works with any Moodle site that has the mobile app enabled.
 
-| Herramienta | Qué hace |
+> Independent project, not affiliated with Moodle Pty Ltd. **Read-only by default.**
+> [Write mode](#write-mode-optional) (submit, edit and delete submissions; messages; forums) must
+> be enabled on purpose and always asks for confirmation.
+
+## What you can ask
+
+- *"What do I have due this week?"*
+- *"Explain the physics project and turn the rubric into a checklist."*
+- *"Read the Kepler's laws PDF from the course and summarize it."*
+- *"Check my report against the rubric before I submit it."*
+- *"How am I doing in Calculus? What do I need on the final?"*
+- *"Who's in my group for the Calculus project?"*
+- *"Submit `guide6.zip` to Guide 6."* (write mode: preview first, then confirm)
+
+📖 **[Use cases with examples](docs/CASOS_DE_USO.md)** (Spanish).
+
+The tool names are in Spanish, but Claude understands requests in any language.
+
+## Tools
+
+| Tool | What it does |
 |---|---|
-| `resumen_semanal` | Todo lo pendiente y lo nuevo en una sola llamada |
-| `proximos_vencimientos` | Línea de tiempo: lo que vence en los próximos N días (y lo vencido) |
-| `listar_cursos` | Cursos en los que estás matriculado |
-| `listar_tareas` | Tareas por curso con fechas |
-| `ver_tarea` | Enunciado, rúbricas, adjuntos, estado de tu entrega y retroalimentación |
-| `cuestionarios` | Cuándo abren/cierran, tiempo límite, intentos usados y mejor nota |
-| `ver_curso` | Secciones, recursos, archivos y enlaces de un curso |
-| `leer_archivo` | Extrae el texto de PDF, Word (.docx), PowerPoint (.pptx) y HTML; devuelve imágenes |
-| `anuncios` / `ver_discusion` | Avisos de profesores y foros |
-| `notificaciones` | La campana: notas publicadas, retroalimentación, cambios (no las marca como leídas) |
-| `mensajes` | Conversaciones de mensajería |
-| `calificaciones` | Tu libro de calificaciones por curso |
-| `participantes` | Profesores y compañeros del curso con rol y último acceso; filtra por tu grupo, nombre o rol |
-| `mis_grupos` | Tus grupos en cada curso con sus integrantes (Moodle no muestra a estudiantes los integrantes de grupos ajenos) |
-| `quien_soy` | Comprueba con qué cuenta estás conectado |
+| `resumen_semanal` | Everything pending and new in one call |
+| `proximos_vencimientos` | Timeline of upcoming (and overdue) deadlines |
+| `listar_cursos` | Courses you're enrolled in |
+| `listar_tareas` | Assignments per course with due dates |
+| `ver_tarea` | Brief, rubrics, attachments, submission status, rules and feedback |
+| `cuestionarios` | Quiz open/close dates, time limit, attempts used and best grade |
+| `ver_curso` | Course sections, resources, files and links |
+| `leer_archivo` | Extracts text from PDF, Word (.docx), PowerPoint (.pptx) and HTML; returns images |
+| `anuncios` / `ver_discusion` | Teacher announcements and forum discussions |
+| `notificaciones` | The notification bell: new grades, feedback, changes (never marks them as read) |
+| `mensajes` | Messaging conversations |
+| `calificaciones` | Your gradebook for a course |
+| `participantes` | Teachers and classmates with role and last access; filter by your group, name or role |
+| `mis_grupos` | Your groups in each course and their members |
+| `quien_soy` | Shows which account is connected |
 
-Cursos y tareas se pueden indicar por id o por parte del nombre (`"fisica"`, `"segundo parcial"`).
+Courses and assignments can be referenced by id or by part of their name (`"physics"`, `"guide 6"`).
 
-📖 **[Casos de uso con ejemplos](docs/CASOS_DE_USO.md)**: organizar la semana, entender rúbricas, estudiar con los PDFs del curso, revisar tu trabajo antes de entregar, grupos y más.
-
-Ejemplos rápidos: *"¿Qué tengo pendiente esta semana?"*, *"Revisa la tarea del proyecto de Física y hazme
-un plan según la rúbrica"*, *"Lee el PDF de Leyes de Kepler y resúmelo"*, *"¿Cómo voy en Física?"*, *"¿Con quién me tocó el grupo de Cálculo?"*.
-
-## 1. Obtener tu token
+## 1. Get your token
 
 ```bash
 npx moodle-student-bridge-token
 ```
 
-El asistente te pregunta cómo inicias sesión:
+The assistant asks how you sign in to Moodle:
 
-- **Usuario y contraseña de Moodle** → obtiene el token directamente.
-- **Microsoft / Google / SSO** → te da un enlace `launch.php`. Ábrelo con tu sesión iniciada y las
-  DevTools abiertas (F12 → Network), copia la redirección `moodlemobile://token=...` y pégala.
+- **Moodle username and password**: it gets the token directly.
+- **Microsoft / Google / SSO**: it gives you a `launch.php` link. Open it while signed in, with
+  DevTools open (F12 → Network), copy the `moodlemobile://token=...` redirect and paste it.
 
-Comprueba el token y lo guarda en `.env`:
+It checks the token and saves it to `.env`:
 
 ```
-MOODLE_URL=https://moodle.tu-universidad.edu
+MOODLE_URL=https://moodle.your-university.edu
 MOODLE_TOKEN=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-MOODLE_TZ=America/Guayaquil   # opcional
+MOODLE_TZ=America/Guayaquil   # optional
 ```
 
-## 2. Conectarlo a Claude
+## 2. Connect it to Claude
 
-**Claude Desktop (lo más fácil):** descarga `moodle-student-bridge.mcpb` de los Releases, ábrelo con
-doble clic y pega tu URL y token en el formulario.
+**Claude Desktop (easiest):** download `moodle-student-bridge.mcpb` from the
+[latest release](https://github.com/MattSeb15/moodle-student-bridge/releases/latest), double-click it
+and paste your URL and token into the form.
 
 **Claude Code:**
 
 ```bash
 claude mcp add moodle-student --scope user \
-  -e MOODLE_URL=https://moodle.tu-universidad.edu -e MOODLE_TOKEN=tu_token \
+  -e MOODLE_URL=https://moodle.your-university.edu -e MOODLE_TOKEN=your_token \
   -- npx -y moodle-student-bridge
 ```
 
-**Desde el código fuente:**
+**From source:**
 
 ```bash
-git clone <repo> && cd moodle-student-bridge && npm install
-npm run token     # crea el .env
-npm run probar    # prueba: tu usuario y lo que vence esta semana
-claude mcp add moodle-student --scope user -- node /ruta/a/moodle-student-bridge/src/index.js
+git clone https://github.com/MattSeb15/moodle-student-bridge.git
+cd moodle-student-bridge && npm install
+npm run token     # creates .env
+npm run probar    # smoke test: your user and what's due this week
+claude mcp add moodle-student --scope user -- node /path/to/moodle-student-bridge/src/index.js
 ```
 
-## Modo escritura (opcional)
+## Write mode (optional)
 
-Con `MOODLE_ESCRITURA=1` (o la casilla *Enable write mode* en Claude Desktop) aparecen herramientas
-para **modificar** tu Moodle:
+Set `MOODLE_ESCRITURA=1` (or tick *Enable write mode* in Claude Desktop) to get tools that **change**
+your Moodle:
 
-| Herramienta | Qué prepara |
+| Tool | Prepares |
 |---|---|
-| `preparar_entrega` | Entregar o **editar** una tarea: archivos locales y/o texto en línea, modo `reemplazar` o `agregar` |
-| `preparar_borrado_entrega` | **Eliminar** tu entrega |
-| `preparar_mensaje` | Mensaje privado (`"yo"` = tus notas personales, un id de conversación o un nombre) |
-| `preparar_publicacion_foro` | Responder en una discusión o abrir una nueva |
-| `preparar_edicion_foro` / `preparar_borrado_foro` | Editar o borrar un mensaje tuyo |
-| `confirmar` | Ejecuta lo preparado con su código |
-| `historial_acciones` | Lo que se ejecutó desde tu equipo |
+| `preparar_entrega` | Submit or **edit** an assignment: local files and/or online text, `reemplazar` (replace) or `agregar` (add) |
+| `preparar_borrado_entrega` | **Delete** your submission |
+| `preparar_mensaje` | Private message (`"yo"` = your personal notes, a conversation id or a name) |
+| `preparar_publicacion_foro` | Reply to a discussion or start a new one |
+| `preparar_edicion_foro` / `preparar_borrado_foro` | Edit or delete one of your forum posts |
+| `confirmar` | Runs a prepared action using its code |
+| `historial_acciones` | Log of what was executed from your machine |
 
-**Siempre en dos pasos:**
+**Always two steps:**
 
-1. `preparar_*` **solo lee y comprueba**, sin cambiar nada. Devuelve un resumen de lo que va a pasar
-   y un código de confirmación (6 caracteres, un solo uso, caduca en 10 min). Si algo lo impide, no
-   hay código.
-2. `confirmar` con ese código **vuelve a comprobar todo con datos frescos** y recién entonces ejecuta.
-   Si la situación cambió (p. ej. la tarea cerró), cancela sin enviar nada.
+1. `preparar_*` **only reads and checks**. It returns a summary of exactly what will happen and a
+   confirmation code (6 characters, single use, expires in 10 minutes). If something blocks the
+   action, no code is issued.
+2. `confirmar` **re-checks everything with fresh data** and only then executes. If anything changed
+   (for example, the assignment closed), it cancels without sending anything.
 
-**Qué comprueba antes de una entrega:**
+**Checks before a submission:**
 
-- Si la tarea **admite entrega en línea** (algunas están "abiertas" pero se entregan en clase).
-- Si **ya abrió**, si pasó la **fecha límite de corte**, si el profesor la **bloqueó**, o si Moodle ya
-  **no permite editarla** (p. ej. enviada para calificar en tareas con borradores).
-- **Estado actual** (sin entregar / borrador / enviada / reabierta) y si **ya fue calificada**.
-- **Entrega tardía**: avisa si la fecha de entrega ya pasó.
-- **Entrega grupal**: avisa que afecta a todo el grupo; bloquea si exige grupo y no tienes.
-- **Borradores**: si al guardar queda enviada directamente o si después ya no podrás editar.
-- **Intentos**: intento actual, máximo y cómo se reabre.
-- **Tiempo límite**: avisa que se inicia el temporizador.
-- **Declaración de entrega**: la muestra y exige aceptarla.
-- **Archivos**: cantidad máxima, tamaño, tipos permitidos (incluye grupos como `archive` o
-  `document`), archivos vacíos o con nombre repetido, y qué archivos actuales se **eliminarán**.
+- Whether the assignment **accepts online submissions** at all (some are "open" but handed in class).
+- Whether it has **opened yet**, passed the **cut-off date**, was **locked** by the teacher, or Moodle
+  no longer **allows editing** (e.g. already submitted for grading with drafts enabled).
+- **Current status** (not submitted / draft / submitted / reopened) and whether it's **already graded**.
+- **Late submission** warning if the due date has passed.
+- **Group submission**: warns that it affects the whole group; blocks if a group is required and you have none.
+- **Drafts**: whether saving submits right away, and that you can't edit after submitting for grading.
+- **Attempts**: current attempt, maximum and how attempts are reopened.
+- **Time limit**: warns that confirming starts the timer.
+- **Submission statement**: shows it and requires acceptance.
+- **Files**: maximum count, size, allowed types (including groups like `archive` or `document`),
+  empty or duplicate files, and which current files will be **removed**.
 
-El historial se guarda en `~/.moodle-student-bridge/historial.jsonl` (configurable con
-`MOODLE_HISTORIAL`) y nunca incluye el token.
+The log is stored in `~/.moodle-student-bridge/historial.jsonl` (configurable with `MOODLE_HISTORIAL`)
+and never contains the token.
 
-## 3. Recordatorios en el celular (opcional)
+## 3. Phone reminders (optional)
 
-Usa [ntfy](https://ntfy.sh): gratis y sin cuenta.
+Uses [ntfy](https://ntfy.sh): free, no account needed.
 
-1. Instala la app **ntfy** (Android/iOS) y suscríbete a un tema con un nombre **largo y difícil de
-   adivinar** (ej. `moodle-ana-8f3k2q9z`). Cualquiera que conozca el nombre puede leer los avisos.
-2. Elige dónde se ejecuta:
-   - **En la nube con GitHub Actions** (funciona con la PC apagada): haz un fork de este repo y
-     añade en *Settings → Secrets and variables → Actions* los secretos `MOODLE_URL`,
-     `MOODLE_TOKEN` y `NTFY_TOPIC`. Luego activa los workflows en la pestaña *Actions* (en los
-     forks vienen desactivados). `recordatorios.yml` corre cada hora y manda el resumen del día a
-     las 07:00 (hora de Ecuador; cámbialo en el `cron`). Los secretos van cifrados y los
-     registros solo muestran cuántos avisos se enviaron, nunca su contenido, así que el fork
-     puede ser público.
-   - **En tu PC**: programa `node src/recordar.js` cada hora y `node src/recordar.js --resumen` una
-     vez al día (Programador de tareas de Windows o `cron`).
-3. Prueba sin enviar nada: `npm run recordar -- --prueba`.
+1. Install the **ntfy** app (Android/iOS) and subscribe to a topic with a **long, hard-to-guess** name
+   (e.g. `moodle-ana-8f3k2q9z`). Anyone who knows the name can read the notifications.
+2. Choose where it runs:
+   - **In the cloud with GitHub Actions** (works with your PC off): fork this repo, add the secrets
+     `MOODLE_URL`, `MOODLE_TOKEN` and `NTFY_TOPIC` under *Settings → Secrets and variables → Actions*,
+     then enable workflows in the *Actions* tab (they're disabled on forks). `recordatorios.yml` runs
+     hourly and sends a daily summary at 07:00 Ecuador time (change the `cron`). Secrets are
+     encrypted and logs only show how many reminders were sent, never their content, so the fork can
+     be public.
+   - **On your PC**: schedule `node src/recordar.js` hourly and `node src/recordar.js --resumen` once
+     a day (Windows Task Scheduler or `cron`).
+3. Dry run without sending: `npm run recordar -- --prueba`.
 
-Qué recibes:
+You get:
 
-- ⏰ Un aviso **24 h** y otro **3 h** antes de cada entrega pendiente (`RECORDAR_HORAS=24,3`).
-- 📝 Aviso cuando publican una **calificación o retroalimentación**.
-- 📚 Un **resumen diario** con lo que vence en la semana.
+- ⏰ A reminder **24 h** and another **3 h** before each pending deadline (`RECORDAR_HORAS=24,3`).
+- 📝 A notification when a **grade or feedback** is published.
+- 📚 A **daily summary** of the week's deadlines.
 
-Ya entregaste algo → deja de avisarte (Moodle ya no lo marca como pendiente).
+Once you submit something, it stops reminding you.
 
-Privacidad: los avisos (nombre de la tarea y curso) pasan por el servidor de ntfy. Si prefieres,
-usa tu propio servidor con `NTFY_SERVER` y `NTFY_TOKEN`.
+Privacy: reminder contents (assignment and course names) go through the ntfy server. You can use your
+own server with `NTFY_SERVER` and `NTFY_TOKEN`.
 
-## Variables de entorno
+## Environment variables
 
-| Variable | Uso |
+| Variable | Purpose |
 |---|---|
-| `MOODLE_URL`, `MOODLE_TOKEN` | Obligatorias |
-| `MOODLE_TZ` | Zona horaria para fechas (por defecto la del sistema) |
-| `MOODLE_DESCARGAS` | Carpeta para archivos descargados (por defecto `~/Downloads/moodle-student-bridge`) |
-| `NTFY_TOPIC`, `NTFY_SERVER`, `NTFY_TOKEN` | Recordatorios |
-| `RECORDAR_HORAS`, `INTERVALO_MIN` | Cuándo avisar (por defecto `24,3` y `60`) |
-| `MOODLE_ESCRITURA` | `1` para activar el modo escritura (por defecto desactivado) |
-| `MOODLE_HISTORIAL` | Archivo del historial de acciones de escritura |
+| `MOODLE_URL`, `MOODLE_TOKEN` | Required |
+| `MOODLE_TZ` | Time zone for dates (defaults to the system's) |
+| `MOODLE_DESCARGAS` | Download folder (default `~/Downloads/moodle-student-bridge`) |
+| `MOODLE_ESCRITURA` | `1` to enable write mode (off by default) |
+| `MOODLE_HISTORIAL` | Write-action log file |
+| `NTFY_TOPIC`, `NTFY_SERVER`, `NTFY_TOKEN` | Reminders |
+| `RECORDAR_HORAS`, `INTERVALO_MIN` | When to remind (default `24,3` and `60`) |
 
-Las variables de entorno tienen prioridad sobre el `.env`.
+Environment variables take precedence over `.env`.
 
-## Seguridad
+## Security
 
-- El token da acceso a tu cuenta casi como tu contraseña. **No subas el `.env`** (está en
-  `.gitignore` y `.mcpbignore`) ni lo pegues en chats.
-- Para revocarlo: Moodle → Preferencias → **Claves de seguridad** → restablecer la del servicio móvil.
-- `leer_archivo` solo descarga archivos del Moodle configurado.
+- The token grants access to your account almost like your password. **Never commit `.env`** (it's in
+  `.gitignore` and `.mcpbignore`) and never paste the token in chats or issues.
+- To revoke it: Moodle → Preferences → **Security keys** → reset the mobile service key. If your Moodle
+  doesn't show that page, **change your password** with "Log out of all web apps" checked, or ask
+  support to revoke your tokens.
+- `leer_archivo` only downloads files from the configured Moodle site.
+- See [SECURITY.md](SECURITY.md).
 
-## Desarrollo
+## Development
 
 ```bash
-npm test          # tests (sin red)
-npm run probar -- ver_tarea '{"tarea":"proyecto"}'   # llama una herramienta contra tu Moodle
-npm run mcpb      # genera moodle-student-bridge.mcpb para Claude Desktop
+npm test          # tests (no network, mocked Moodle)
+npm run probar -- ver_tarea '{"tarea":"project"}'   # call one tool against your Moodle
+npm run mcpb      # build moodle-student-bridge.mcpb for Claude Desktop
 ```
 
-Licencia MIT.
+Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). MIT license.

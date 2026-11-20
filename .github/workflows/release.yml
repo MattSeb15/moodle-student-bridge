@@ -1,0 +1,51 @@
+# Al subir un tag vX.Y.Z: tests, build del .mcpb desde un checkout limpio (sin .env posible)
+# y GitHub Release con las notas del CHANGELOG.
+
+name: Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Versiones coherentes
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          PKG=$(node -p "require('./package.json').version")
+          MAN=$(node -p "require('./manifest.json').version")
+          SRV=$(grep -oP 'name: "moodle-student-bridge", version: "\K[^"]+' src/index.js)
+          echo "tag=$TAG package=$PKG manifest=$MAN server=$SRV"
+          [ "$TAG" = "$PKG" ] && [ "$TAG" = "$MAN" ] && [ "$TAG" = "$SRV" ] || { echo "::error::Las versiones no coinciden con el tag"; exit 1; }
+
+      - run: npm ci
+      - run: npm test
+
+      - name: Construir .mcpb
+        run: |
+          npm ci --omit=dev
+          npx -y @anthropic-ai/mcpb@2.1.2 validate manifest.json
+          npx -y @anthropic-ai/mcpb@2.1.2 pack . moodle-student-bridge.mcpb
+          npx -y @anthropic-ai/mcpb@2.1.2 unpack moodle-student-bridge.mcpb /tmp/check >/dev/null
+          if find /tmp/check -name '.env*' | grep -q .; then echo "::error::El paquete contiene un .env"; exit 1; fi
+
+      - name: Notas desde el CHANGELOG
+        run: |
+          awk -v v="${GITHUB_REF_NAME#v}" '$0 ~ "^## "v" " {f=1; next} /^## / && f {exit} f' CHANGELOG.md > notas.md
+          printf '\n---\n**Claude Desktop:** descarga `moodle-student-bridge.mcpb` y ábrelo con doble clic. / Download `moodle-student-bridge.mcpb` and double-click it.\n' >> notas.md
+
+      - name: Crear release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" moodle-student-bridge.mcpb --title "$GITHUB_REF_NAME" --notes-file notas.md
