@@ -1,0 +1,68 @@
+{
+  "manifest_version": "0.2",
+  "name": "moodle-student-bridge",
+  "display_name": "Moodle Student Bridge",
+  "version": "0.2.0",
+  "description": "Connect Claude to your Moodle as a student: deadlines, assignments, quizzes, files, announcements and grades.",
+  "long_description": "Uses your own Moodle mobile-app token (service moodle_mobile_app), so it works without an admin-issued API token. Read-only: it never submits or changes anything in Moodle. Get your token with `npx moodle-student-bridge-token` or by following the README.",
+  "author": {
+    "name": "MattSeb15"
+  },
+  "license": "MIT",
+  "keywords": ["moodle", "students", "lms", "assignments", "education"],
+  "server": {
+    "type": "node",
+    "entry_point": "src/index.js",
+    "mcp_config": {
+      "command": "node",
+      "args": ["${__dirname}/src/index.js"],
+      "env": {
+        "MOODLE_URL": "${user_config.moodle_url}",
+        "MOODLE_TOKEN": "${user_config.moodle_token}",
+        "MOODLE_TZ": "${user_config.timezone}"
+      }
+    }
+  },
+  "user_config": {
+    "moodle_url": {
+      "type": "string",
+      "title": "Moodle URL",
+      "description": "Your Moodle site, e.g. https://moodle.my-university.edu",
+      "required": true
+    },
+    "moodle_token": {
+      "type": "string",
+      "title": "Mobile app token",
+      "description": "Your personal token for the moodle_mobile_app service (see README).",
+      "sensitive": true,
+      "required": true
+    },
+    "timezone": {
+      "type": "string",
+      "title": "Time zone",
+      "description": "IANA time zone used to show dates, e.g. America/Guayaquil. Leave empty to use your system's.",
+      "required": false,
+      "default": ""
+    }
+  },
+  "tools": [
+    { "name": "resumen_semanal", "description": "Everything pending and new in one call" },
+    { "name": "proximos_vencimientos", "description": "Upcoming and overdue deadlines" },
+    { "name": "listar_cursos", "description": "Enrolled courses" },
+    { "name": "listar_tareas", "description": "Assignments with due dates" },
+    { "name": "ver_tarea", "description": "Full assignment: brief, rubric, attachments, submission and feedback" },
+    { "name": "cuestionarios", "description": "Quizzes: open/close dates, attempts and best grade" },
+    { "name": "ver_curso", "description": "Course sections, resources and files" },
+    { "name": "leer_archivo", "description": "Extract text from PDF, Word, PowerPoint and HTML files" },
+    { "name": "anuncios", "description": "Teacher announcements and forum discussions" },
+    { "name": "ver_discusion", "description": "Full forum discussion" },
+    { "name": "notificaciones", "description": "Moodle notifications (grades, feedback, changes)" },
+    { "name": "mensajes", "description": "Messaging conversations" },
+    { "name": "calificaciones", "description": "Course gradebook" },
+    { "name": "quien_soy", "description": "Connected user and site" }
+  ],
+  "compatibility": {
+    "platforms": ["darwin", "win32", "linux"],
+    "runtimes": { "node": ">=20.12.0" }
+  }
+}

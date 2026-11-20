@@ -1,0 +1,45 @@
+{
+  "name": "moodle-student-bridge",
+  "version": "0.2.0",
+  "description": "MCP bridge for students: connect Claude to your Moodle courses, assignments, quizzes, files and grades using your own mobile-app token — no admin-issued API token needed.",
+  "keywords": [
+    "moodle",
+    "mcp",
+    "model-context-protocol",
+    "claude",
+    "students",
+    "lms",
+    "reminders",
+    "ntfy"
+  ],
+  "type": "module",
+  "bin": {
+    "moodle-student-bridge": "src/index.js",
+    "moodle-student-bridge-token": "src/obtener-token.js",
+    "moodle-student-bridge-remind": "src/recordar.js"
+  },
+  "files": [
+    "src",
+    "manifest.json",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "start": "node src/index.js",
+    "token": "node src/obtener-token.js",
+    "probar": "node src/probar.js",
+    "recordar": "node src/recordar.js",
+    "test": "node --test test/*.test.js",
+    "mcpb": "npx -y @anthropic-ai/mcpb@2.1.2 pack . moodle-student-bridge.mcpb"
+  },
+  "engines": {
+    "node": ">=20.12"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "fflate": "^0.8.3",
+    "unpdf": "^2.2.1",
+    "zod": "^4.6.7"
+  }
+}

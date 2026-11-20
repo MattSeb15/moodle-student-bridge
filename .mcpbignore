@@ -1,0 +1,8 @@
+.env
+.env.*
+descargas/
+test/
+.github/
+*.mcpb
+.mcp.json
+src/probar.js

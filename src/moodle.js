@@ -1,0 +1,285 @@
+// Cliente mínimo para la API REST de Moodle usando el token de la app móvil
+// (servicio "moodle_mobile_app"). No necesita permisos de administrador:
+// cada estudiante usa su propio token.
+
+import { existsSync, readFileSync } from "node:fs";
+import { mkdir, writeFile } from "node:fs/promises";
+import { homedir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { strFromU8, unzipSync } from "fflate";
+
+const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+
+/** Carga variables de un .env (cwd o carpeta del proyecto) sin pisar las existentes. */
+export function cargarEnv() {
+  for (const ruta of [join(process.cwd(), ".env"), join(RAIZ, ".env")]) {
+    if (!existsSync(ruta)) continue;
+    for (const linea of readFileSync(ruta, "utf8").split(/\r?\n/)) {
+      const m = linea.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/);
+      if (!m || process.env[m[1]] !== undefined) continue;
+      process.env[m[1]] = m[2].replace(/^["']|["']$/g, "");
+    }
+  }
+}
+
+export class MoodleError extends Error {
+  constructor(mensaje, codigo) {
+    super(mensaje);
+    this.codigo = codigo;
+  }
+}
+
+/** Convierte un objeto anidado al formato de formulario de Moodle: a[0][b]=1 */
+export function aplanar(obj, prefijo = "", salida = new URLSearchParams()) {
+  for (const [k, v] of Object.entries(obj)) {
+    if (v === undefined || v === null) continue;
+    const clave = prefijo ? `${prefijo}[${k}]` : k;
+    if (typeof v === "object") aplanar(v, clave, salida);
+    else salida.append(clave, typeof v === "boolean" ? (v ? "1" : "0") : String(v));
+  }
+  return salida;
+}
+
+export class Moodle {
+  constructor({ url, token }) {
+    if (!url || !token) {
+      throw new MoodleError(
+        "Faltan MOODLE_URL y/o MOODLE_TOKEN. Configúralos en el .env o en las variables de entorno del MCP.",
+        "config",
+      );
+    }
+    this.url = url.replace(/\/+$/, "");
+    this.token = token;
+    this._sitio = null;
+    this._cache = new Map();
+  }
+
+  async llamar(funcion, params = {}) {
+    const cuerpo = aplanar({ ...params, wstoken: this.token, wsfunction: funcion, moodlewsrestformat: "json" });
+    const res = await fetch(`${this.url}/webservice/rest/server.php`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: cuerpo,
+    });
+    if (!res.ok) throw new MoodleError(`HTTP ${res.status} al llamar ${funcion}`, "http");
+    const datos = await res.json();
+    if (datos && typeof datos === "object" && "exception" in datos) {
+      throw new MoodleError(`${funcion}: ${datos.message} (${datos.errorcode})`, datos.errorcode);
+    }
+    return datos;
+  }
+
+  /** Igual que llamar() pero guarda el resultado unos minutos. */
+  async llamarCache(funcion, params = {}, ttlMs = 5 * 60_000) {
+    const clave = funcion + JSON.stringify(params);
+    const hit = this._cache.get(clave);
+    if (hit && hit.expira > Date.now()) return hit.valor;
+    const valor = await this.llamar(funcion, params);
+    this._cache.set(clave, { valor, expira: Date.now() + ttlMs });
+    return valor;
+  }
+
+  async sitio() {
+    this._sitio ??= await this.llamar("core_webservice_get_site_info");
+    return this._sitio;
+  }
+
+  async cursos() {
+    const { userid } = await this.sitio();
+    return this.llamarCache("core_enrol_get_users_courses", { userid });
+  }
+
+  /** Todas las tareas (mod_assign) de los cursos indicados o de todos. */
+  async tareas(cursoIds) {
+    const ids = cursoIds?.length ? cursoIds : (await this.cursos()).map((c) => c.id);
+    const r = await this.llamarCache("mod_assign_get_assignments", { courseids: ids });
+    return r.courses.flatMap((c) =>
+      c.assignments.map((a) => ({ ...a, curso: c.fullname, cursoCorto: c.shortname, cursoId: c.id })),
+    );
+  }
+
+  /** Actividades con fecha (tareas, cuestionarios, foros…) entre ahora-atras y ahora+adelante (segundos). */
+  async vencimientos({ adelante = 14 * 86400, atras = 0 } = {}) {
+    const ahora = Math.floor(Date.now() / 1000);
+    const r = await this.llamar("core_calendar_get_action_events_by_timesort", {
+      timesortfrom: ahora - atras,
+      timesortto: ahora + adelante,
+      limitnum: 50,
+    });
+    return r.events;
+  }
+
+  /** Notificaciones de la campana (más nuevas primero). No las marca como leídas. */
+  async notificaciones(limite = 20) {
+    const { userid } = await this.sitio();
+    return this.llamar("message_popup_get_popup_notifications", { useridto: userid, newestfirst: 1, limit: limite, offset: 0 });
+  }
+
+  /** Conversaciones de mensajería con su último mensaje. */
+  async conversaciones(limite = 10) {
+    const { userid } = await this.sitio();
+    const r = await this.llamar("core_message_get_conversations", { userid, limitnum: limite });
+    return r.conversations;
+  }
+
+  async foros(cursoIds) {
+    const ids = cursoIds?.length ? cursoIds : (await this.cursos()).map((c) => c.id);
+    return this.llamarCache("mod_forum_get_forums_by_courses", { courseids: ids });
+  }
+
+  /** Discusiones de los foros indicados creadas o modificadas desde `desde` (timestamp). */
+  async discusiones(foros, { desde = 0, porForo = 10 } = {}) {
+    const cursos = new Map((await this.cursos()).map((c) => [c.id, c]));
+    const listas = await Promise.all(
+      foros
+        .filter((f) => f.numdiscussions !== 0)
+        .map(async (f) => {
+          const r = await this.llamar("mod_forum_get_forum_discussions", { forumid: f.id, sortorder: 1, page: 0, perpage: porForo });
+          return r.discussions
+            .filter((d) => Math.max(d.created ?? 0, d.timemodified ?? 0) >= desde)
+            .map((d) => ({ ...d, foro: f.name, foroTipo: f.type, curso: cursos.get(f.course)?.fullname ?? `curso ${f.course}` }));
+        }),
+    );
+    return listas.flat().sort((a, b) => Math.max(b.created, b.timemodified) - Math.max(a.created, a.timemodified));
+  }
+
+  async cuestionarios(cursoIds) {
+    const ids = cursoIds?.length ? cursoIds : (await this.cursos()).map((c) => c.id);
+    const cursos = new Map((await this.cursos()).map((c) => [c.id, c]));
+    const r = await this.llamarCache("mod_quiz_get_quizzes_by_courses", { courseids: ids });
+    return r.quizzes.map((q) => ({ ...q, curso: cursos.get(q.course)?.fullname ?? `curso ${q.course}` }));
+  }
+
+  /** Intentos y mejor nota de un cuestionario (si falla alguna llamada, devuelve lo que pudo). */
+  async estadoCuestionario(quizid) {
+    const [intentos, mejor] = await Promise.all([
+      this.llamar("mod_quiz_get_user_quiz_attempts", { quizid, status: "all" }).then((r) => r.attempts).catch(() => null),
+      this.llamar("mod_quiz_get_user_best_grade", { quizid }).catch(() => null),
+    ]);
+    return { intentos, mejor };
+  }
+
+  /** URL de archivo con token (pluginfile → webservice/pluginfile). */
+  urlArchivo(fileurl) {
+    const u = new URL(fileurl.replace("/pluginfile.php", "/webservice/pluginfile.php").replace("/webservice/webservice/", "/webservice/"));
+    u.searchParams.set("token", this.token);
+    return u;
+  }
+
+  async descargar(fileurl, nombre) {
+    const res = await fetch(this.urlArchivo(fileurl));
+    if (!res.ok) throw new MoodleError(`HTTP ${res.status} al descargar el archivo`, "http");
+    const tipo = res.headers.get("content-type") ?? "";
+    if (tipo.includes("application/json")) {
+      const err = await res.json();
+      throw new MoodleError(`No se pudo descargar: ${err.error ?? err.message ?? JSON.stringify(err)}`, err.errorcode);
+    }
+    const datos = Buffer.from(await res.arrayBuffer());
+    const carpeta = process.env.MOODLE_DESCARGAS || join(homedir(), "Downloads", "moodle-student-bridge");
+    await mkdir(carpeta, { recursive: true });
+    const archivo = (nombre ?? decodeURIComponent(new URL(fileurl).pathname.split("/").pop() || "archivo"))
+      .replace(/[<>:"/\\|?*]/g, "_");
+    const ruta = join(carpeta, archivo);
+    await writeFile(ruta, datos);
+    return { ruta, tipo, datos };
+  }
+}
+
+// ---------- utilidades de formato ----------
+
+const TZ = () => process.env.MOODLE_TZ || undefined;
+
+export function fecha(ts) {
+  if (!ts) return "sin fecha";
+  return new Date(ts * 1000).toLocaleString("es", {
+    timeZone: TZ(),
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+export function faltan(ts) {
+  if (!ts) return "";
+  const min = Math.round((ts * 1000 - Date.now()) / 60_000);
+  const abs = Math.abs(min);
+  const txt = abs < 60 ? `${abs} min` : abs < 48 * 60 ? `${Math.round(abs / 60)} h` : `${Math.round(abs / 1440)} días`;
+  return min >= 0 ? `faltan ${txt}` : `venció hace ${txt}`;
+}
+
+const ENTIDADES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", aacute: "á", eacute: "é", iacute: "í", oacute: "ó", uacute: "ú", ntilde: "ñ", Aacute: "Á", Eacute: "É", Iacute: "Í", Oacute: "Ó", Uacute: "Ú", Ntilde: "Ñ", uuml: "ü", iquest: "¿", iexcl: "¡", ndash: "–", mdash: "—", laquo: "«", raquo: "»", hellip: "…", deg: "°", ordm: "º", ordf: "ª" };
+
+/** HTML → texto legible (listas, tablas y párrafos conservan su forma básica). */
+export function htmlATexto(html = "") {
+  return html
+    .replace(/\r/g, "")
+    .replace(/<(script|style)[\s\S]*?<\/\1>/gi, "")
+    // celdas de tabla en una sola línea: "a | b | c"
+    .replace(/<(td|th)[^>]*>([\s\S]*?)<\/\1>\s*/gi, (_, __, c) => `${c.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()} | `)
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<li[^>]*>/gi, "\n- ")
+    .replace(/<\/(p|div|tr|h[1-6]|ul|ol|table)>/gi, "\n")
+    .replace(/<a [^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi, "$2 ($1)")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&(#x?[0-9a-f]+|\w+);/gi, (m, e) => {
+      if (e[0] === "#") return String.fromCodePoint(e[1].toLowerCase() === "x" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10));
+      return ENTIDADES[e] ?? m;
+    })
+    .replace(/ /g, " ")
+    .replace(/[ \t]+$/gm, "")
+    .replace(/^[ \t]+/gm, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .replace(/\n\n(- )/g, "\n$1")
+    .replace(/\|\n\n(?=[^\n]*\|)/g, "|\n")
+    .trim();
+}
+
+/** Texto de un .docx o .pptx (ambos son ZIP con XML). Devuelve null si no es ninguno. */
+export function textoOffice(datos, nombre = "") {
+  let zip;
+  try {
+    zip = unzipSync(new Uint8Array(datos));
+  } catch {
+    return null;
+  }
+  // Solo el contenido de las etiquetas de texto (w:t, a:t y m:t de ecuaciones); el resto del XML
+  // (posiciones de dibujos, estilos…) se ignora. Un párrafo por línea.
+  const xmlATexto = (xml, tagTexto, tagParrafo) =>
+    xml
+      .split(`</${tagParrafo}>`)
+      .map((p) =>
+        [...p.replace(/<w:tab\/>/g, "<w:t>\t</w:t>").matchAll(new RegExp(`<(?:${tagTexto}|m:t)(?: [^>]*)?>([^<]*)</(?:${tagTexto}|m:t)>`, "g"))]
+          .map((m) => m[1])
+          .join(""),
+      )
+      .join("\n")
+      .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim();
+  const leer = (ruta) => strFromU8(zip[ruta]);
+
+  if (zip["word/document.xml"]) return { tipo: "docx", texto: xmlATexto(leer("word/document.xml"), "w:t", "w:p") };
+
+  const diapositivas = Object.keys(zip)
+    .map((r) => r.match(/^ppt\/slides\/slide(\d+)\.xml$/))
+    .filter(Boolean)
+    .sort((a, b) => a[1] - b[1]);
+  if (diapositivas.length) {
+    const texto = diapositivas
+      .map(([ruta, n]) => {
+        const notas = zip[`ppt/notesSlides/notesSlide${n}.xml`] ? xmlATexto(leer(`ppt/notesSlides/notesSlide${n}.xml`), "a:t", "a:p") : "";
+        return `--- Diapositiva ${n} ---\n${xmlATexto(leer(ruta), "a:t", "a:p")}${notas ? `\n[Notas] ${notas}` : ""}`;
+      })
+      .join("\n\n");
+    return { tipo: "pptx", texto };
+  }
+  return /\.(docx|pptx)$/i.test(nombre) ? { tipo: "office", texto: "" } : null;
+}
+
+export function normalizar(s = "") {
+  return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+}

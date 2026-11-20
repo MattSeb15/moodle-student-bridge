@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  secretos:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bloquear .env y tokens en el repo
+        run: |
+          if git ls-files | grep -E '(^|/)\.env($|\.)'; then
+            echo "::error::Hay un archivo .env versionado. Quítalo y regenera el token."; exit 1
+          fi
+          # Tokens de Moodle (32 hex) o enlaces moodlemobile://token= fuera de los tests
+          if git grep -n -E 'moodlemobile://token=[A-Za-z0-9+/=]{20,}|(TOKEN|wstoken|token)[=:" ]+[0-9a-f]{32}\b' -- ':!test/' ; then
+            echo "::error::Parece haber un token real en el código. Elimínalo y regenera el token."; exit 1
+          fi
+
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [20, 22, 24]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npx -y @anthropic-ai/mcpb@2.1.2 validate manifest.json

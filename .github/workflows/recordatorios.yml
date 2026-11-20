@@ -1,0 +1,60 @@
+# Recordatorios de Moodle al celular (ntfy), en la nube y gratis.
+# Configura en el repo: Settings → Secrets and variables → Actions
+#   Secrets:   MOODLE_URL, MOODLE_TOKEN, NTFY_TOPIC
+#   Variables: MOODLE_TZ (ej. America/Guayaquil), RECORDAR_HORAS (ej. 24,3)  — opcionales
+# Los secretos están cifrados y GitHub los oculta en los registros, también en repos públicos.
+# El script nunca imprime nombres de tareas ni notas en Actions: solo cuántos avisos envió.
+# Si los secretos no están configurados (p. ej. en un fork), el job se salta sin fallar.
+
+name: Recordatorios
+
+on:
+  schedule:
+    - cron: "5 * * * *"    # cada hora (min 5) → avisos de entregas y notas nuevas
+    - cron: "0 12 * * *"   # 12:00 UTC = 07:00 en Ecuador → resumen del día
+  workflow_dispatch:
+    inputs:
+      modo:
+        description: "avisos | resumen | prueba"
+        default: prueba
+
+jobs:
+  recordar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      MOODLE_URL: ${{ secrets.MOODLE_URL }}
+      MOODLE_TOKEN: ${{ secrets.MOODLE_TOKEN }}
+      NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+      NTFY_TOKEN: ${{ secrets.NTFY_TOKEN }}
+      MOODLE_TZ: ${{ vars.MOODLE_TZ || 'America/Guayaquil' }}
+      RECORDAR_HORAS: ${{ vars.RECORDAR_HORAS || '24,3' }}
+      INTERVALO_MIN: "60"
+    steps:
+      - name: Comprobar configuración
+        id: config
+        run: |
+          if [ -n "$MOODLE_TOKEN" ] && [ -n "$MOODLE_URL" ] && [ -n "$NTFY_TOPIC" ]; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Faltan los secretos MOODLE_URL / MOODLE_TOKEN / NTFY_TOPIC; no se envían recordatorios."
+          fi
+      - if: steps.config.outputs.ok == 'true'
+        uses: actions/checkout@v4
+      - if: steps.config.outputs.ok == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - if: steps.config.outputs.ok == 'true'
+        run: npm ci --omit=dev
+      - name: Ejecutar
+        if: steps.config.outputs.ok == 'true'
+        run: |
+          if [ "${{ github.event.schedule }}" = "0 12 * * *" ] || [ "${{ inputs.modo }}" = "resumen" ]; then
+            node src/recordar.js --resumen
+          elif [ "${{ inputs.modo }}" = "prueba" ]; then
+            node src/recordar.js --prueba
+          else
+            node src/recordar.js
+          fi

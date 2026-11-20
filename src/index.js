@@ -1,0 +1,377 @@
+#!/usr/bin/env node
+// moodle-student-bridge: servidor MCP para estudiantes. Cada usuario lo configura con su
+// MOODLE_URL y su propio MOODLE_TOKEN (el de la app móvil), sin token de administrador.
+
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { z } from "zod";
+import { extractText, getDocumentProxy } from "unpdf";
+import { Moodle, MoodleError, cargarEnv, fecha, faltan, htmlATexto, normalizar, textoOffice } from "./moodle.js";
+import { formatearEvento, resumen } from "./resumen.js";
+
+cargarEnv();
+
+const MAX_TEXTO = 60_000;
+
+let _moodle;
+const moodle = () => (_moodle ??= new Moodle({ url: process.env.MOODLE_URL, token: process.env.MOODLE_TOKEN }));
+
+const server = new McpServer({ name: "moodle-student-bridge", version: "0.2.0" });
+
+const texto = (t) => ({ content: [{ type: "text", text: t }] });
+
+/** Registra una herramienta y convierte cualquier error en un mensaje legible. */
+function herramienta(nombre, descripcion, esquema, fn) {
+  server.registerTool(nombre, { description: descripcion, inputSchema: esquema }, async (args) => {
+    try {
+      const r = await fn(args ?? {});
+      return typeof r === "string" ? texto(r) : r;
+    } catch (e) {
+      const msg =
+        e instanceof MoodleError && ["invalidtoken", "accessexception"].includes(e.codigo)
+          ? `${e.message}\nEl token no es válido o expiró. Genera uno nuevo (npx moodle-student-bridge-token) y actualiza MOODLE_TOKEN.`
+          : e.message;
+      return { content: [{ type: "text", text: `Error: ${msg}` }], isError: true };
+    }
+  });
+}
+
+/** Busca un curso por id o por parte del nombre. */
+async function resolverCurso(curso) {
+  const cursos = await moodle().cursos();
+  if (curso === undefined || curso === "") return null;
+  const id = Number(curso);
+  if (Number.isInteger(id) && cursos.some((c) => c.id === id)) return cursos.find((c) => c.id === id);
+  const q = normalizar(String(curso));
+  const hallados = cursos.filter((c) => normalizar(`${c.fullname} ${c.shortname}`).includes(q));
+  if (hallados.length === 1) return hallados[0];
+  if (!hallados.length) throw new MoodleError(`No encontré un curso que coincida con "${curso}". Usa listar_cursos.`);
+  throw new MoodleError(
+    `"${curso}" coincide con varios cursos:\n${hallados.map((c) => `- [${c.id}] ${c.fullname}`).join("\n")}\nUsa el id.`,
+  );
+}
+
+/** Busca una tarea por id (de la tarea o del módulo cmid) o por parte del nombre. */
+async function resolverTarea(tarea, curso) {
+  const c = await resolverCurso(curso);
+  const tareas = await moodle().tareas(c ? [c.id] : undefined);
+  const id = Number(tarea);
+  if (Number.isInteger(id)) {
+    const t = tareas.find((t) => t.id === id || t.cmid === id);
+    if (t) return t;
+  }
+  const q = normalizar(String(tarea));
+  const hallados = tareas.filter((t) => normalizar(t.name).includes(q));
+  if (hallados.length === 1) return hallados[0];
+  if (!hallados.length) throw new MoodleError(`No encontré una tarea que coincida con "${tarea}". Usa listar_tareas.`);
+  throw new MoodleError(
+    `"${tarea}" coincide con varias tareas:\n${hallados.map((t) => `- [${t.id}] ${t.name} (${t.curso})`).join("\n")}\nUsa el id.`,
+  );
+}
+
+const listaArchivos = (archivos = []) =>
+  archivos.map((f) => `- ${f.filename} (${f.mimetype ?? "?"}) → ${f.fileurl}`).join("\n");
+
+// ---------------------------------------------------------------- herramientas
+
+herramienta("quien_soy", "Muestra el usuario y el sitio Moodle conectados (sirve para comprobar el token).", {}, async () => {
+  const s = await moodle().sitio();
+  return `Usuario: ${s.fullname} (${s.username}, id ${s.userid})\nSitio: ${s.sitename}\nURL: ${s.siteurl}\nVersión Moodle: ${s.release}`;
+});
+
+herramienta("listar_cursos", "Lista los cursos en los que está matriculado el usuario.", {}, async () => {
+  const cursos = await moodle().cursos();
+  return cursos
+    .map((c) => `- [${c.id}] ${c.fullname}${c.progress != null ? ` · progreso ${Math.round(c.progress)}%` : ""}`)
+    .join("\n");
+});
+
+herramienta(
+  "proximos_vencimientos",
+  "Línea de tiempo: actividades con fecha de entrega próxima o vencida (tareas, cuestionarios, foros…). Úsala para recordatorios.",
+  {
+    dias: z.number().int().min(1).max(180).default(14).describe("Cuántos días hacia adelante mirar"),
+    incluir_vencidas: z.boolean().default(true).describe("Incluir actividades vencidas de los últimos 7 días"),
+  },
+  async ({ dias = 14, incluir_vencidas = true }) => {
+    const eventos = await moodle().vencimientos({ adelante: dias * 86400, atras: incluir_vencidas ? 7 * 86400 : 0 });
+    if (!eventos.length) return `No hay actividades con vencimiento en los próximos ${dias} días.`;
+    return eventos.map(formatearEvento).join("\n");
+  },
+);
+
+herramienta(
+  "resumen_semanal",
+  "Resumen de todo lo importante en una sola llamada: entregas próximas y vencidas, cuestionarios abiertos, anuncios recientes de profesores y notificaciones sin leer. Úsala para '¿qué tengo pendiente?' o '¿qué hay de nuevo?'.",
+  { dias: z.number().int().min(1).max(60).default(7).describe("Días hacia adelante para entregas") },
+  async ({ dias = 7 }) => resumen(moodle(), { dias }),
+);
+
+herramienta(
+  "notificaciones",
+  "Notificaciones de la campana de Moodle: calificaciones publicadas, retroalimentación, mensajes de foros, cambios en tareas, etc. No las marca como leídas.",
+  {
+    solo_no_leidas: z.boolean().default(false).describe("Mostrar solo las no leídas"),
+    limite: z.number().int().min(1).max(100).default(20),
+  },
+  async ({ solo_no_leidas = false, limite = 20 }) => {
+    const r = await moodle().notificaciones(solo_no_leidas ? 100 : limite);
+    const lista = r.notifications.filter((n) => !solo_no_leidas || !n.read).slice(0, limite);
+    if (!lista.length) return "No hay notificaciones.";
+    return [
+      `Sin leer: ${r.unreadcount}`,
+      ...lista.map(
+        (n) =>
+          `- ${n.read ? "" : "● "}${n.subject}\n  ${fecha(n.timecreated)}${n.contexturl ? ` · ${n.contexturl}` : ""}${
+            n.smallmessage && n.smallmessage !== n.subject ? `\n  ${htmlATexto(n.smallmessage).replace(/\n/g, " ").slice(0, 300)}` : ""
+          }`,
+      ),
+    ].join("\n");
+  },
+);
+
+herramienta(
+  "mensajes",
+  "Conversaciones de la mensajería de Moodle (mensajes de profesores o compañeros) con su último mensaje.",
+  { limite: z.number().int().min(1).max(50).default(10) },
+  async ({ limite = 10 }) => {
+    const { userid } = await moodle().sitio();
+    const convs = await moodle().conversaciones(limite);
+    if (!convs.length) return "No tienes conversaciones.";
+    return convs
+      .map((c) => {
+        const otros = c.members.filter((m) => m.id !== userid).map((m) => m.fullname).join(", ");
+        const ult = c.messages?.[0];
+        return `- [${c.id}] ${c.name || otros || "(sin nombre)"}${c.unreadcount ? ` · ${c.unreadcount} sin leer` : ""}${
+          ult ? `\n  Último (${fecha(ult.timecreated)}): ${htmlATexto(ult.text).slice(0, 300)}` : ""
+        }`;
+      })
+      .join("\n");
+  },
+);
+
+herramienta(
+  "anuncios",
+  "Anuncios de profesores y discusiones de foros recientes. Por defecto solo los foros de Avisos/Anuncios.",
+  {
+    curso: z.string().optional().describe("Id o parte del nombre del curso (opcional)"),
+    dias: z.number().int().min(1).max(365).default(30).describe("Antigüedad máxima en días"),
+    incluir_foros_generales: z.boolean().default(false).describe("Incluir también los foros de discusión normales"),
+  },
+  async ({ curso, dias = 30, incluir_foros_generales = false }) => {
+    const c = await resolverCurso(curso);
+    const foros = (await moodle().foros(c ? [c.id] : undefined)).filter((f) => incluir_foros_generales || f.type === "news");
+    const ds = await moodle().discusiones(foros, { desde: Math.floor(Date.now() / 1000) - dias * 86400 });
+    if (!ds.length) return `No hay anuncios en los últimos ${dias} días.`;
+    return ds
+      .map(
+        (d) =>
+          `- [discusión ${d.discussion}] ${d.name}\n  ${d.curso} · ${d.foro} · ${d.userfullname ?? "?"} · ${fecha(d.created)}${
+            d.numreplies ? ` · ${d.numreplies} respuestas` : ""
+          }\n  ${htmlATexto(d.message).replace(/\n+/g, " ").slice(0, 400)}`,
+      )
+      .join("\n");
+  },
+);
+
+herramienta(
+  "ver_discusion",
+  "Muestra una discusión de foro completa (anuncio y respuestas) con sus adjuntos.",
+  { discusion: z.number().int().describe("Id de la discusión (aparece en anuncios)") },
+  async ({ discusion }) => {
+    const r = await moodle().llamar("mod_forum_get_discussion_posts", { discussionid: discusion, sortby: "created", sortdirection: "ASC" });
+    return r.posts
+      .map((p) => {
+        const adj = (p.attachments ?? []).map((a) => `  · ${a.filename} → ${a.url ?? a.fileurl}`).join("\n");
+        return `## ${p.subject}\n${p.author?.fullname ?? "?"} · ${fecha(p.timecreated)}\n${htmlATexto(p.message)}${adj ? `\nAdjuntos:\n${adj}` : ""}`;
+      })
+      .join("\n\n");
+  },
+);
+
+herramienta(
+  "cuestionarios",
+  "Cuestionarios/exámenes en línea: cuándo abren y cierran, tiempo límite, intentos usados y mejor nota.",
+  {
+    curso: z.string().optional().describe("Id o parte del nombre del curso (opcional)"),
+    solo_disponibles: z.boolean().default(false).describe("Solo los que están abiertos o abrirán pronto"),
+  },
+  async ({ curso, solo_disponibles = false }) => {
+    const c = await resolverCurso(curso);
+    const ahora = Date.now() / 1000;
+    let qs = await moodle().cuestionarios(c ? [c.id] : undefined);
+    if (solo_disponibles) qs = qs.filter((q) => !q.timeclose || q.timeclose > ahora);
+    if (!qs.length) return "No hay cuestionarios.";
+    qs.sort((a, b) => (a.timeclose || Infinity) - (b.timeclose || Infinity));
+    const estados = await Promise.all(qs.map((q) => moodle().estadoCuestionario(q.id)));
+    return qs
+      .map((q, i) => {
+        const { intentos, mejor } = estados[i];
+        const usados = intentos ? intentos.filter((a) => a.state !== "abandoned").length : "?";
+        const enCurso = intentos?.some((a) => a.state === "inprogress") ? " · ⚠ tienes un intento sin terminar" : "";
+        const nota = mejor?.hasgrade ? ` · mejor nota: ${+mejor.grade.toFixed(2)}/${q.grade}` : "";
+        const estado = q.timeopen && q.timeopen > ahora ? "aún no abre" : q.timeclose && q.timeclose < ahora ? "cerrado" : "abierto";
+        return `- [${q.id}] ${q.name} — ${q.curso}\n  Estado: ${estado} · Abre: ${fecha(q.timeopen)} · Cierra: ${fecha(q.timeclose)}${
+          q.timeclose && q.timeclose > ahora ? ` (${faltan(q.timeclose)})` : ""
+        }\n  Tiempo límite: ${q.timelimit ? `${Math.round(q.timelimit / 60)} min` : "sin límite"} · Intentos: ${usados}/${q.attempts || "∞"}${nota}${enCurso}\n  ${moodle().url}/mod/quiz/view.php?id=${q.coursemodule}`;
+      })
+      .join("\n");
+  },
+);
+
+herramienta(
+  "listar_tareas",
+  "Lista las tareas (mod_assign) del usuario con sus fechas. Se puede filtrar por curso.",
+  {
+    curso: z.string().optional().describe("Id o parte del nombre del curso (opcional)"),
+    solo_futuras: z.boolean().default(false).describe("Solo tareas cuya fecha de entrega aún no pasó"),
+  },
+  async ({ curso, solo_futuras = false }) => {
+    const c = await resolverCurso(curso);
+    const ahora = Date.now() / 1000;
+    const tareas = (await moodle().tareas(c ? [c.id] : undefined))
+      .filter((t) => !solo_futuras || !t.duedate || t.duedate > ahora)
+      .sort((a, b) => (a.duedate || Infinity) - (b.duedate || Infinity));
+    if (!tareas.length) return "No hay tareas.";
+    return tareas
+      .map((t) => `- [${t.id}] ${t.name} — ${t.cursoCorto}\n  Vence: ${fecha(t.duedate)}${t.duedate ? ` (${faltan(t.duedate)})` : ""}`)
+      .join("\n");
+  },
+);
+
+herramienta(
+  "ver_tarea",
+  "Muestra una tarea completa: enunciado, fechas, archivos adjuntos, estado de mi entrega y retroalimentación.",
+  {
+    tarea: z.string().describe("Id de la tarea (o id de módulo de la URL view.php?id=) o parte de su nombre"),
+    curso: z.string().optional().describe("Id o nombre del curso para desambiguar (opcional)"),
+  },
+  async ({ tarea, curso }) => {
+    const t = await resolverTarea(tarea, curso);
+    const partes = [
+      `# ${t.name}`,
+      `Curso: ${t.curso}`,
+      `Id tarea: ${t.id} · Id módulo: ${t.cmid}`,
+      `URL: ${moodle().url}/mod/assign/view.php?id=${t.cmid}`,
+      t.allowsubmissionsfromdate ? `Apertura: ${fecha(t.allowsubmissionsfromdate)}` : null,
+      `Vence: ${fecha(t.duedate)}${t.duedate ? ` (${faltan(t.duedate)})` : ""}`,
+      t.cutoffdate ? `Fecha límite (corte): ${fecha(t.cutoffdate)}` : null,
+      t.grade > 0 ? `Calificación máxima: ${t.grade}` : null,
+      "",
+      "## Enunciado",
+      htmlATexto(t.intro) || "(sin descripción)",
+    ];
+    if (t.introattachments?.length) partes.push("", "## Archivos adjuntos (usa leer_archivo)", listaArchivos(t.introattachments));
+
+    try {
+      const s = await moodle().llamar("mod_assign_get_submission_status", { assignid: t.id });
+      const ent = s.lastattempt?.submission ?? s.lastattempt?.teamsubmission;
+      const estados = { new: "sin entregar", draft: "borrador (no enviado)", submitted: "enviada", reopened: "reabierta" };
+      partes.push("", "## Mi entrega", `Estado: ${estados[ent?.status] ?? ent?.status ?? "desconocido"}`);
+      if (s.lastattempt?.gradingstatus) partes.push(`Calificación: ${s.lastattempt.gradingstatus === "graded" ? "calificada" : "sin calificar"}`);
+      for (const p of ent?.plugins ?? []) {
+        for (const area of p.fileareas ?? []) if (area.files?.length) partes.push("Archivos enviados:", listaArchivos(area.files));
+        for (const ed of p.editorfields ?? []) if (ed.text) partes.push(`Texto enviado:\n${htmlATexto(ed.text)}`);
+      }
+      if (s.feedback) {
+        partes.push("", "## Retroalimentación", `Nota: ${s.feedback.gradefordisplay ? htmlATexto(s.feedback.gradefordisplay) : "—"}`);
+        for (const p of s.feedback.plugins ?? []) {
+          for (const ed of p.editorfields ?? []) if (ed.text) partes.push(htmlATexto(ed.text));
+          for (const area of p.fileareas ?? []) if (area.files?.length) partes.push(listaArchivos(area.files));
+        }
+      }
+    } catch (e) {
+      partes.push("", `(No se pudo leer el estado de la entrega: ${e.message})`);
+    }
+    return partes.filter((p) => p !== null).join("\n");
+  },
+);
+
+herramienta(
+  "ver_curso",
+  "Muestra el contenido de un curso: secciones, actividades, recursos y archivos.",
+  {
+    curso: z.string().describe("Id o parte del nombre del curso"),
+    seccion: z.string().optional().describe("Filtrar por parte del nombre de la sección (opcional)"),
+  },
+  async ({ curso, seccion }) => {
+    const c = await resolverCurso(curso);
+    const secciones = await moodle().llamarCache("core_course_get_contents", { courseid: c.id });
+    const q = seccion ? normalizar(seccion) : null;
+    const salida = [`# ${c.fullname}`];
+    for (const s of secciones) {
+      if (q && !normalizar(s.name).includes(q)) continue;
+      if (!s.modules.length && !s.summary) continue;
+      salida.push("", `## ${s.name}`);
+      if (s.summary) salida.push(htmlATexto(s.summary));
+      for (const m of s.modules) {
+        if (m.uservisible === false) continue;
+        salida.push(`- [${m.modname} · id ${m.id}] ${m.name}${m.url ? ` → ${m.url}` : ""}`);
+        if (m.description) salida.push(`  ${htmlATexto(m.description).replace(/\n/g, "\n  ")}`);
+        for (const f of m.contents ?? []) {
+          if (f.type === "file") salida.push(`    · ${f.filename} → ${f.fileurl}`);
+          else if (f.type === "url") salida.push(`    · enlace externo → ${f.fileurl}`);
+        }
+      }
+    }
+    const txt = salida.join("\n");
+    return txt.length > MAX_TEXTO ? `${txt.slice(0, MAX_TEXTO)}\n\n[Recortado. Filtra por sección para ver el resto.]` : txt;
+  },
+);
+
+herramienta(
+  "leer_archivo",
+  "Descarga un archivo de Moodle (URL de pluginfile que aparece en ver_tarea, ver_curso o ver_discusion). Extrae el texto de PDF, Word (.docx), PowerPoint (.pptx), páginas HTML y texto; devuelve imágenes; otros formatos se guardan en disco.",
+  { url: z.string().url().describe("fileurl del archivo en Moodle") },
+  async ({ url }) => {
+    const m = moodle();
+    if (new URL(url).origin !== new URL(m.url).origin) throw new MoodleError("La URL no pertenece al sitio Moodle configurado.");
+    const { ruta, tipo, datos } = await m.descargar(url);
+    const cab = `Archivo guardado en: ${ruta}\nTipo: ${tipo}\n`;
+    if (tipo.includes("pdf") || ruta.toLowerCase().endsWith(".pdf")) {
+      const pdf = await getDocumentProxy(new Uint8Array(datos));
+      const { totalPages, text } = await extractText(pdf, { mergePages: true });
+      const t = text.trim();
+      if (!t) return `${cab}PDF de ${totalPages} páginas sin texto extraíble (probablemente escaneado).`;
+      return `${cab}PDF de ${totalPages} páginas.\n\n${t.length > MAX_TEXTO ? `${t.slice(0, MAX_TEXTO)}\n\n[Recortado]` : t}`;
+    }
+    const office = textoOffice(datos, ruta);
+    if (office) {
+      if (!office.texto) return `${cab}Documento ${office.tipo} sin texto extraíble.`;
+      return `${cab}Documento ${office.tipo}.\n\n${office.texto.length > MAX_TEXTO ? `${office.texto.slice(0, MAX_TEXTO)}\n\n[Recortado]` : office.texto}`;
+    }
+    if (tipo.startsWith("image/") && datos.length < 5_000_000) {
+      return { content: [{ type: "text", text: cab }, { type: "image", data: datos.toString("base64"), mimeType: tipo.split(";")[0] }] };
+    }
+    if (tipo.startsWith("text/") || tipo.includes("json") || tipo.includes("xml")) {
+      const t = tipo.includes("html") ? htmlATexto(datos.toString("utf8")) : datos.toString("utf8");
+      return `${cab}\n${t.slice(0, MAX_TEXTO)}`;
+    }
+    return `${cab}No puedo extraer el texto de este formato; ábrelo desde la ruta indicada.`;
+  },
+);
+
+herramienta(
+  "calificaciones",
+  "Muestra mis calificaciones de un curso (libro de calificaciones).",
+  { curso: z.string().describe("Id o parte del nombre del curso") },
+  async ({ curso }) => {
+    const c = await resolverCurso(curso);
+    const { userid } = await moodle().sitio();
+    const r = await moodle().llamar("gradereport_user_get_grade_items", { courseid: c.id, userid });
+    const items = r.usergrades?.[0]?.gradeitems ?? [];
+    if (!items.length) return "No hay calificaciones visibles en este curso.";
+    return [
+      `# Calificaciones · ${c.fullname}`,
+      ...items.map((i) => {
+        const nombre =
+          i.itemtype === "course" ? "TOTAL DEL CURSO" : i.itemname || (i.itemtype === "category" ? "Subtotal de categoría" : "(sin nombre)");
+        const fb = i.feedback ? `\n  Comentario: ${htmlATexto(i.feedback).replace(/\n/g, "\n  ")}` : "";
+        const rango = htmlATexto(i.rangeformatted ?? "?");
+        return `- ${nombre}: ${i.gradeformatted || "—"} (rango ${rango}${i.percentageformatted ? `, ${i.percentageformatted}` : ""})${fb}`;
+      }),
+    ].join("\n");
+  },
+);
+
+await server.connect(new StdioServerTransport());
