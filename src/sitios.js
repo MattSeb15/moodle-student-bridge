@@ -23,9 +23,10 @@ export function leerSitios(env = process.env) {
 }
 
 export class Sitios {
-  constructor(lista, { escritura = false, inicial } = {}) {
+  constructor(lista, { escritura = false, restringido = false, inicial } = {}) {
     this.lista = lista;
     this.escritura = escritura;
+    this.restringido = restringido;
     this.instancias = new Map();
     this.alCambiar = [];
     this.activo = lista.length ? (inicial ? this.buscar(inicial).nombre : lista[0].nombre) : null;
@@ -43,7 +44,7 @@ export class Sitios {
     if (!this.activo) return new Moodle({ url: undefined, token: undefined }); // lanza el error de configuración
     if (!this.instancias.has(this.activo)) {
       const s = this.buscar(this.activo);
-      this.instancias.set(this.activo, new Moodle({ url: s.url, token: s.token, escritura: this.escritura }));
+      this.instancias.set(this.activo, new Moodle({ url: s.url, token: s.token, escritura: this.escritura, restringido: this.restringido }));
     }
     return this.instancias.get(this.activo);
   }

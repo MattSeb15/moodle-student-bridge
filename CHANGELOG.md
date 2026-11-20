@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.8.0 — 2026-11-20
+
+Modo restringido (beta). / Restricted mode (beta).
+
+- Cuestionarios desde Claude **solo para pruebas y demostración**: `restringido_ver_cuestionario`,
+  `restringido_preparar_intento`, `restringido_ver_preguntas`, `restringido_marcar` y
+  `restringido_preparar_envio` (+ `confirmar`).
+- Desactivado por defecto. Triple llave (`MOODLE_MODO_RESTRINGIDO=1`, `MOODLE_ESCRITURA=1`,
+  `MOODLE_ACEPTO_RESPONSABILIDAD=si`), solo en modo local, aviso de responsabilidad al arrancar, en
+  `estado_conexion` y en cada salida.
+- La IA solo marca la respuesta que indica el estudiante; las instrucciones del servidor le prohíben
+  sugerir o explicar respuestas durante un intento.
+- Bloquea Safe Exam Browser / ventana segura; la contraseña solo la que dio el profesor; respeta las
+  razones de Moodle para impedir el acceso. Iniciar y enviar piden confirmación.
+- Lista de funciones separada (`FUNCIONES_RESTRINGIDO`): sin el modo, ninguna llega a la red.
+
 ## 1.7.1 — 2026-11-20
 
 - Despliegue en Render con un clic (`render.yaml` + botón en el README).

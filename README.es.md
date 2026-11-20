@@ -191,6 +191,33 @@ para **modificar** tu Moodle:
 El historial se guarda en `~/.moodle-student-bridge/historial.jsonl` (configurable con
 `MOODLE_HISTORIAL`) y nunca incluye el token.
 
+## ⚠ Modo restringido: cuestionarios (pruebas y demostración)
+
+> **Aviso:** usar herramientas de IA en evaluaciones puede violar el reglamento de tu institución y tener
+> consecuencias académicas graves. Este modo existe **solo para pruebas y para demostrar** lo que el MCP es
+> capaz de hacer. **Su uso es responsabilidad total y exclusiva del estudiante**; los autores no se hacen
+> responsables.
+
+Permite abrir un cuestionario, ver sus preguntas, **marcar la respuesta que tú digas** y enviarlo. Está
+**desactivado por defecto** y tiene varias barreras:
+
+- **Triple llave:** `MOODLE_MODO_RESTRINGIDO=1` + `MOODLE_ESCRITURA=1` + `MOODLE_ACEPTO_RESPONSABILIDAD=si`.
+  No se puede activar desde el formulario de Claude Desktop.
+- **Solo en modo local**, nunca en el servidor remoto.
+- **La IA no resuelve:** las instrucciones del servidor y cada respuesta le prohíben sugerir, elegir, razonar
+  o explicar respuestas durante un intento. Solo marca lo que indiques literalmente.
+- **No se esquiva nada:** si el cuestionario exige Safe Exam Browser o ventana segura, se bloquea; la
+  contraseña solo puede ser la que dio el profesor; si Moodle impide el acceso, se respeta.
+- **Iniciar** (consume un intento y arranca el reloj) y **enviar** (definitivo) piden código de confirmación.
+- El aviso aparece al arrancar, en `estado_conexion` y en cada respuesta de estas herramientas. Todo queda
+  en el historial.
+
+Herramientas: `restringido_ver_cuestionario`, `restringido_preparar_intento`, `restringido_ver_preguntas`,
+`restringido_marcar` y `restringido_preparar_envio` (+ `confirmar`). Tipos de pregunta: opción múltiple
+(una o varias), verdadero/falso, respuesta corta o numérica, emparejamiento y ensayo. Estado: **beta**.
+
+Para **estudiar** no hace falta este modo: `revisar_intento` revisa intentos ya terminados.
+
 ## 3. Recordatorios en el celular (opcional)
 
 Usa [ntfy](https://ntfy.sh): gratis y sin cuenta.
@@ -232,6 +259,7 @@ usa tu propio servidor con `NTFY_SERVER` y `NTFY_TOKEN`.
 | `RECORDAR_HORAS`, `INTERVALO_MIN` | Cuándo avisar (por defecto `24,3` y `60`) |
 | `MOODLE_ESCRITURA` | `1` para activar el modo escritura (por defecto desactivado) |
 | `MOODLE_ANONIMO` | `1` para mostrar a los compañeros como alias |
+| `MOODLE_MODO_RESTRINGIDO`, `MOODLE_ACEPTO_RESPONSABILIDAD` | Modo restringido de cuestionarios (`1` y `si`, además de `MOODLE_ESCRITURA=1`); solo local |
 | `MOODLE_URL_<X>`, `MOODLE_TOKEN_<X>`, `MOODLE_NOMBRE_<X>`, `MOODLE_SITIO` | Moodle adicionales y el activo al arrancar |
 | `RECORDAR_ASISTENCIA` | `0` para desactivar el aviso de clases |
 | `MOODLE_HISTORIAL` | Archivo del historial de acciones de escritura |

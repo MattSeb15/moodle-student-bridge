@@ -44,7 +44,7 @@ export function aplanar(obj, prefijo = "", salida = new URLSearchParams()) {
 
 export class Moodle {
   /** @param escritura  si es false, cualquier función que modifique Moodle se rechaza antes de enviarse. */
-  constructor({ url, token, escritura = false }) {
+  constructor({ url, token, escritura = false, restringido = false }) {
     if (!url || !token) {
       throw new MoodleError(
         "Faltan MOODLE_URL y/o MOODLE_TOKEN. Configúralos en el .env o en las variables de entorno del MCP.",
@@ -54,12 +54,13 @@ export class Moodle {
     this.url = url.replace(/\/+$/, "");
     this.token = token;
     this.escritura = !!escritura;
+    this.restringido = !!restringido;
     this._sitio = null;
     this._cache = new Map();
   }
 
   async llamar(funcion, params = {}) {
-    const motivo = motivoFuncionNoPermitida(funcion, { escritura: this.escritura, params });
+    const motivo = motivoFuncionNoPermitida(funcion, { escritura: this.escritura, restringido: this.restringido, params });
     if (motivo) throw new MoodleError(`Bloqueado por seguridad: ${motivo}`, "no_permitida");
     const cuerpo = aplanar({ ...params, wstoken: this.token, wsfunction: funcion, moodlewsrestformat: "json" });
     const res = await fetch(`${this.url}/webservice/rest/server.php`, {

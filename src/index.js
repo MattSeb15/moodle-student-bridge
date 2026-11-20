@@ -17,6 +17,7 @@ import { Sitios, leerSitios } from "./sitios.js";
 import { Anonimizador } from "./privacidad.js";
 import { registrarPrompts } from "./prompts.js";
 import { enlaces } from "./enlaces.js";
+import { AVISO, registrarRestringido, restringidoActivo } from "./restringido.js";
 import { createHash } from "node:crypto";
 
 cargarEnv();
@@ -31,7 +32,17 @@ const MODO_REMOTO = process.argv.includes("--http") || activado("MOODLE_REMOTO")
 const MODO_ESCRITURA = activado("MOODLE_ESCRITURA") && (!MODO_REMOTO || activado("MOODLE_REMOTO_ESCRITURA"));
 
 // Uno o varios sitios Moodle (ver sitios.js); las herramientas siempre usan el sitio activo.
-const sitios = new Sitios(leerSitios(), { escritura: MODO_ESCRITURA, inicial: process.env.MOODLE_SITIO });
+// Modo restringido (cuestionarios): triple llave y solo en local. Ver restringido.js.
+const MODO_RESTRINGIDO = restringidoActivo(process.env, { remoto: MODO_REMOTO });
+if (MODO_RESTRINGIDO) console.error(`\n${AVISO}\n`);
+else if (process.env.MOODLE_MODO_RESTRINGIDO === "1")
+  console.error(
+    MODO_REMOTO
+      ? "Modo restringido ignorado: no está disponible en el servidor remoto."
+      : "Modo restringido NO activado: requiere también MOODLE_ESCRITURA=1 y MOODLE_ACEPTO_RESPONSABILIDAD=si (lee el aviso en docs/ROADMAP.md).",
+  );
+
+const sitios = new Sitios(leerSitios(), { escritura: MODO_ESCRITURA, restringido: MODO_RESTRINGIDO, inicial: process.env.MOODLE_SITIO });
 const moodle = () => sitios.actual();
 
 /** Explicación práctica para los errores más comunes de conexión. */
@@ -60,7 +71,7 @@ const anonimo = new Anonimizador({
 });
 sitios.alCambiar.push(() => (anonimo.listoHasta = 0));
 
-const INFO_SERVIDOR = { name: "moodle-student-bridge", version: "1.7.1" };
+const INFO_SERVIDOR = { name: "moodle-student-bridge", version: "1.8.0" };
 const OPCIONES_SERVIDOR = {
     instructions:
       "Herramientas para el Moodle del estudiante. Las de lectura se pueden usar libremente. " +
@@ -71,7 +82,10 @@ const OPCIONES_SERVIDOR = {
       (MODO_ANONIMO
         ? " Modo anónimo activo: los compañeros aparecen como alias 'Estudiante-XXXX'. No intentes deducir sus nombres reales; usa el alias (también sirve como destinatario de mensajes)."
         : "") +
-      (MODO_REMOTO ? " Servidor remoto: no tiene acceso a los archivos del dispositivo del usuario." : ""),
+      (MODO_REMOTO ? " Servidor remoto: no tiene acceso a los archivos del dispositivo del usuario." : "") +
+      (MODO_RESTRINGIDO
+        ? " MODO RESTRINGIDO activo (herramientas restringido_*): durante un intento de cuestionario NUNCA sugieras, elijas, razones ni expliques respuestas ni des pistas; marca solo la respuesta que el usuario indique literalmente. Si te pide resolverlo, niégate y recuérdale el reglamento académico."
+        : ""),
 };
 
 const texto = (t) => ({ content: [{ type: "text", text: t }] });
@@ -567,6 +581,7 @@ const FUNCIONALIDADES = [
   ["Escritura: entregas", ["mod_assign_save_submission", "mod_assign_submit_for_grading", "mod_assign_remove_submission", "core_files_get_unused_draft_itemid"]],
   ["Escritura: mensajes", ["core_message_send_messages_to_conversation", "core_message_send_instant_messages"]],
   ["Escritura: foros", ["mod_forum_add_discussion_post", "mod_forum_add_discussion", "mod_forum_update_discussion_post", "mod_forum_delete_post"]],
+  ["Modo restringido: cuestionarios", ["mod_quiz_start_attempt", "mod_quiz_get_attempt_data", "mod_quiz_save_attempt", "mod_quiz_process_attempt", "mod_quiz_get_attempt_summary"]],
 ];
 
 herramienta(
@@ -595,7 +610,8 @@ herramienta(
       `✅ Token válido · usuario: ${s.fullname}`,
       `Sitio: ${s.sitename} · ${s.siteurl}`,
       `Moodle ${s.release}`,
-      `Modo: ${MODO_ESCRITURA ? "lectura + ESCRITURA (con confirmación)" : "solo lectura"}`,
+      `Modo: ${MODO_ESCRITURA ? "lectura + ESCRITURA (con confirmación)" : "solo lectura"}${MODO_RESTRINGIDO ? " + RESTRINGIDO (cuestionarios)" : ""}`,
+      ...(MODO_RESTRINGIDO ? ["", AVISO, ""] : []),
       `Subida de archivos: ${s.uploadfiles ? `permitida (máx. ${Math.round((s.usermaxuploadfilesize ?? 0) / 1048576)} MB por archivo)` : "no permitida"}`,
       `Funciones del sitio disponibles para tu token: ${disponibles.size} · el MCP usa ${usadas.filter((f) => disponibles.has(f)).length}/${usadas.length}`,
       "",
@@ -628,6 +644,9 @@ const confirmaciones = MODO_ESCRITURA ? registrarEscritura({ herramienta, moodle
 
 // Asistencia: lectura siempre; marcar solo con modo escritura (usa los mismos códigos de confirmación).
 registrarAsistencia({ herramienta, moodle, resolverCurso, confirmaciones, escritura: MODO_ESCRITURA });
+
+// Fase 6: modo restringido (cuestionarios). Desactivado por defecto; ver restringido.js.
+if (MODO_RESTRINGIDO && confirmaciones) registrarRestringido({ herramienta, moodle, resolverCurso, confirmaciones });
 
 // Varios Moodle: al cambiar de sitio se descartan las acciones preparadas en el anterior.
 sitios.alCambiar.push(() => confirmaciones?.pendientes.clear());

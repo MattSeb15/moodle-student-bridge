@@ -11,6 +11,7 @@ import { randomInt } from "node:crypto";
 import { appendFile, mkdir, readFile, realpath, stat } from "node:fs/promises";
 import { motivoArchivoBloqueado } from "./seguridad.js";
 import { ejecutarAsistencia } from "./asistencia.js";
+import { ejecutarRestringido } from "./restringido.js";
 import { enlaces } from "./enlaces.js";
 import { homedir } from "node:os";
 import { basename, dirname, extname, join, resolve } from "node:path";
@@ -639,6 +640,9 @@ export async function ejecutar(m, acc, { aceptar_declaracion, resolverTarea } = 
       const despues = await analizarTarea(m, t);
       return { texto: `✔ Entrega eliminada de "${acc.nombre}". Estado ahora: ${despues.estado}.`, detalle: { assignid: acc.assignid } };
     }
+    case "quiz_iniciar":
+    case "quiz_enviar":
+      return ejecutarRestringido(m, acc);
     case "asistencia":
       return ejecutarAsistencia(m, acc);
     case "mensaje": {

@@ -23,7 +23,7 @@ test("lista de funciones: lectura siempre, escritura solo con el modo activado, 
   assert.equal(motivoFuncionNoPermitida("mod_assign_get_assignments"), null);
   assert.match(motivoFuncionNoPermitida("mod_assign_save_submission"), /modo escritura está desactivado/);
   assert.equal(motivoFuncionNoPermitida("mod_assign_save_submission", { escritura: true }), null);
-  for (const f of ["core_user_update_users", "mod_assign_view_assign", "core_course_view_course", "mod_quiz_process_attempt", "x"])
+  for (const f of ["core_user_update_users", "mod_assign_view_assign", "core_course_view_course", "x"])
     assert.match(motivoFuncionNoPermitida(f, { escritura: true }), /no está en la lista/);
 });
 

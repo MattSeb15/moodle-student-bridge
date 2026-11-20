@@ -84,14 +84,26 @@ function motivoContenidoMovil(params = {}, escritura) {
   return null;
 }
 
+/** Cuestionarios en curso: SOLO con el modo restringido (triple llave, ver restringido.js). */
+export const FUNCIONES_RESTRINGIDO = new Set([
+  "mod_quiz_get_quiz_access_information",
+  "mod_quiz_get_attempt_access_information",
+  "mod_quiz_get_attempt_summary",
+  "mod_quiz_get_attempt_data",
+  "mod_quiz_start_attempt",
+  "mod_quiz_save_attempt",
+  "mod_quiz_process_attempt",
+]);
+
 /** Devuelve null si se permite, o el motivo del rechazo. */
-export function motivoFuncionNoPermitida(funcion, { escritura = false, params } = {}) {
+export function motivoFuncionNoPermitida(funcion, { escritura = false, restringido = false, params } = {}) {
   if (funcion === "tool_mobile_get_content") return motivoContenidoMovil(params, escritura);
   // Solo lectura de "Mis archivos privados" (no de otras áreas de archivos).
   if (funcion === "core_files_get_files")
     return params?.component === "user" && params?.filearea === "private" ? null : "core_files_get_files solo está permitido para tus archivos privados.";
   if (FUNCIONES_LECTURA.has(funcion)) return null;
   if (FUNCIONES_ESCRITURA.has(funcion)) return escritura ? null : `"${funcion}" modifica Moodle y el modo escritura está desactivado.`;
+  if (FUNCIONES_RESTRINGIDO.has(funcion)) return restringido ? null : `"${funcion}" solo está disponible en el modo restringido (desactivado).`;
   return `"${funcion}" no está en la lista de funciones permitidas de moodle-student-bridge.`;
 }
 

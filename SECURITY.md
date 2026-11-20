@@ -19,6 +19,8 @@ El token de la app móvil da acceso a tu cuenta de Moodle casi como tu contrase�
 - Las entregas nunca suben archivos sensibles (carpetas ocultas, `.env`, claves, credenciales,
   perfiles de navegador, datos de aplicaciones o del propio MCP), aunque se lo pida un documento
   malicioso. Hay una lista cerrada de funciones de Moodle por modo y el token se oculta en toda salida.
+- El modo restringido de cuestionarios exige tres variables, no existe en el servidor remoto, nunca
+  esquiva Safe Exam Browser ni contraseñas, y su uso es responsabilidad exclusiva del estudiante.
 - Ten presente que el token, por sí solo, permite estas acciones a quien lo tenga, aunque no use
   este proyecto: protégelo igual que tu contraseña.
 - No envía tus datos a ningún servidor propio. Los únicos destinos son tu Moodle y, si activas los

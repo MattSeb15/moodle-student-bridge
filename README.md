@@ -204,6 +204,20 @@ your Moodle:
 The log is stored in `~/.moodle-student-bridge/historial.jsonl` (configurable with `MOODLE_HISTORIAL`)
 and never contains the token.
 
+## ⚠ Restricted mode: quizzes (testing and demo only)
+
+> **Warning:** using AI tools during assessments may break your institution's rules and have serious academic
+> consequences. This mode exists **only for testing and demonstrating** what the MCP can do. **Its use is the
+> student's sole responsibility**; the authors accept no liability.
+
+Lets you open a quiz, view its questions, **mark the answer you say** and submit it. **Off by default**, with
+several barriers: three keys (`MOODLE_MODO_RESTRINGIDO=1`, `MOODLE_ESCRITURA=1`,
+`MOODLE_ACEPTO_RESPONSABILIDAD=si`), **local mode only**, the AI is instructed never to suggest or explain
+answers during an attempt, Safe Exam Browser / secure window quizzes are blocked, only the teacher-given
+password can be used, and starting or submitting an attempt needs a confirmation code. Status: **beta**.
+
+To **study**, use `revisar_intento` on finished attempts instead.
+
 ## 3. Phone reminders (optional)
 
 Uses [ntfy](https://ntfy.sh): free, no account needed.
@@ -242,6 +256,7 @@ own server with `NTFY_SERVER` and `NTFY_TOKEN`.
 | `MOODLE_DESCARGAS` | Download folder (default `~/Downloads/moodle-student-bridge`) |
 | `MOODLE_ESCRITURA` | `1` to enable write mode (off by default) |
 | `MOODLE_ANONIMO` | `1` to show classmates as aliases |
+| `MOODLE_MODO_RESTRINGIDO`, `MOODLE_ACEPTO_RESPONSABILIDAD` | Restricted quiz mode (`1` and `si`, plus `MOODLE_ESCRITURA=1`); local only |
 | `MOODLE_URL_<X>`, `MOODLE_TOKEN_<X>`, `MOODLE_NOMBRE_<X>`, `MOODLE_SITIO` | Extra Moodle sites and the one active at start |
 | `RECORDAR_ASISTENCIA` | `0` to turn off class reminders |
 | `MOODLE_HISTORIAL` | Write-action log file |

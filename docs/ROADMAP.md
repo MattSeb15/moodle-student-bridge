@@ -49,7 +49,7 @@ Las fases van en orden de prioridad.
 - ✅ Modo remoto (HTTP) para usarlo desde claude.ai o el celular (v1.6) — ver [REMOTO.md](REMOTO.md).
 - ⏸ Exportar apuntes del curso a un vault de Obsidian (pospuesto).
 
-## Fase 6 — Modo restringido: cuestionarios (pruebas y demostración)
+## ✅ Fase 6 — Modo restringido: cuestionarios (pruebas y demostración) (v1.8, beta)
 
 Abrir un cuestionario, ver sus preguntas y marcar respuestas desde Claude. **Existe solo para pruebas y
 para demostrar lo que el MCP es capaz de hacer.**
