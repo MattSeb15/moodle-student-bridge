@@ -27,12 +27,14 @@ con su propia cuenta. Funciona con cualquier Moodle que tenga la app móvil habi
 | `notificaciones` | La campana: notas publicadas, retroalimentación, cambios (no las marca como leídas) |
 | `mensajes` | Conversaciones de mensajería |
 | `calificaciones` | Tu libro de calificaciones por curso |
+| `participantes` | Profesores y compañeros del curso con rol y último acceso; filtra por tu grupo, nombre o rol |
+| `mis_grupos` | Tus grupos en cada curso con sus integrantes (Moodle no muestra a estudiantes los integrantes de grupos ajenos) |
 | `quien_soy` | Comprueba con qué cuenta estás conectado |
 
 Cursos y tareas se pueden indicar por id o por parte del nombre (`"fisica"`, `"segundo parcial"`).
 
 Ejemplos: *"¿Qué tengo pendiente esta semana?"*, *"Revisa la tarea del proyecto de Física y hazme
-un plan según la rúbrica"*, *"Lee el PDF de Leyes de Kepler y resúmelo"*, *"¿Cómo voy en Física?"*.
+un plan según la rúbrica"*, *"Lee el PDF de Leyes de Kepler y resúmelo"*, *"¿Cómo voy en Física?"*, *"¿Con quién me tocó el grupo de Cálculo?"*.
 
 ## 1. Obtener tu token
 

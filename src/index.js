@@ -6,7 +6,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
 import { extractText, getDocumentProxy } from "unpdf";
-import { Moodle, MoodleError, cargarEnv, fecha, faltan, htmlATexto, normalizar, textoOffice } from "./moodle.js";
+import { Moodle, MoodleError, cargarEnv, esProfesor, fecha, faltan, hace, htmlATexto, nombreRol, normalizar, textoOffice } from "./moodle.js";
 import { formatearEvento, resumen } from "./resumen.js";
 import { analizarTarea, describirEntrega, registrarEscritura } from "./escritura.js";
 
@@ -18,7 +18,7 @@ let _moodle;
 const moodle = () => (_moodle ??= new Moodle({ url: process.env.MOODLE_URL, token: process.env.MOODLE_TOKEN }));
 
 const server = new McpServer(
-  { name: "moodle-student-bridge", version: "0.3.0" },
+  { name: "moodle-student-bridge", version: "0.4.0" },
   {
     instructions:
       "Herramientas para el Moodle del estudiante. Las de lectura se pueden usar libremente. " +
@@ -382,6 +382,89 @@ herramienta(
         return `- ${nombre}: ${i.gradeformatted || "—"} (rango ${rango}${i.percentageformatted ? `, ${i.percentageformatted}` : ""})${fb}`;
       }),
     ].join("\n");
+  },
+);
+
+herramienta(
+  "participantes",
+  "Lista de participantes de un curso (profesores y compañeros) con rol y último acceso. Se puede filtrar por uno de TUS grupos, por nombre o por rol. Moodle no deja a los estudiantes ver los integrantes de grupos ajenos.",
+  {
+    curso: z.string().describe("Id o parte del nombre del curso"),
+    grupo: z.string().optional().describe("Nombre o id de uno de tus grupos, o 'mio' para tu grupo"),
+    buscar: z.string().optional().describe("Parte del nombre de la persona"),
+    rol: z.enum(["todos", "estudiantes", "profesores"]).default("todos"),
+    incluir_correos: z.boolean().default(false).describe("Mostrar correos (solo si el usuario los pide)"),
+  },
+  async ({ curso, grupo, buscar, rol = "todos", incluir_correos = false }) => {
+    const c = await resolverCurso(curso);
+    const m = moodle();
+    const { userid } = await m.sitio();
+    let g = null;
+    if (grupo) {
+      const mios = await m.misGrupos(c.id);
+      const q = normalizar(grupo);
+      g = /^(mio|mío|mi grupo|mis grupos|yo)$/.test(q)
+        ? mios[0]
+        : mios.find((x) => String(x.id) === grupo || normalizar(x.name) === q) ?? mios.find((x) => normalizar(x.name).includes(q));
+      if (!g) {
+        const todos = await m.gruposDelCurso(c.id);
+        const existe = todos.find((x) => String(x.id) === grupo || normalizar(x.name) === q || normalizar(x.name).includes(q));
+        if (existe)
+          return `El grupo "${existe.name}" existe, pero no perteneces a él. Moodle no permite a los estudiantes ver los integrantes de grupos ajenos (requiere el permiso "Acceder a todos los grupos").\nTus grupos en este curso: ${mios.map((x) => x.name).join(", ") || "ninguno"}.`;
+        return `No encontré el grupo "${grupo}". Tus grupos en este curso: ${mios.map((x) => x.name).join(", ") || "ninguno"}.`;
+      }
+    }
+    let us = await m.participantes(c.id, g?.id);
+    if (buscar) us = us.filter((u) => normalizar(u.fullname).includes(normalizar(buscar)));
+    if (rol === "profesores") us = us.filter(esProfesor);
+    if (rol === "estudiantes") us = us.filter((u) => !esProfesor(u));
+    if (!us.length) return "No hay participantes que coincidan.";
+    const fila = (u) =>
+      `- ${u.fullname}${u.id === userid ? " (tú)" : ""} · ${(u.roles ?? []).map(nombreRol).join(", ") || "sin rol"} · último acceso al curso: ${hace(u.lastcourseaccess)}${
+        incluir_correos && u.email ? ` · ${u.email}` : ""
+      }`;
+    const profes = us.filter(esProfesor).sort((a, b) => a.fullname.localeCompare(b.fullname));
+    const alumnos = us.filter((u) => !esProfesor(u)).sort((a, b) => a.fullname.localeCompare(b.fullname));
+    return [
+      `# Participantes · ${c.fullname}${g ? ` · grupo ${g.name}` : ""}`,
+      `${us.length} participantes encontrados`,
+      ...(profes.length ? ["", `## Profesores (${profes.length})`, ...profes.map(fila)] : []),
+      ...(alumnos.length ? ["", `## Estudiantes (${alumnos.length})`, ...alumnos.map(fila)] : []),
+    ].join("\n");
+  },
+);
+
+herramienta(
+  "mis_grupos",
+  "Mis grupos en cada curso (o en uno) con sus integrantes, y los nombres de los demás grupos del curso. Útil para saber con quién te tocó un trabajo en grupo.",
+  { curso: z.string().optional().describe("Id o parte del nombre del curso (opcional: todos)") },
+  async ({ curso }) => {
+    const m = moodle();
+    const { userid } = await m.sitio();
+    const c = await resolverCurso(curso);
+    const cursos = c ? [c] : await m.cursos();
+    const bloques = await Promise.all(
+      cursos.map(async (cu) => {
+        const [mios, todos] = await Promise.all([m.misGrupos(cu.id), m.gruposDelCurso(cu.id)]);
+        if (!mios.length && !todos.length) return c ? `# ${cu.fullname}\nEste curso no usa grupos.` : null;
+        const partes = [`# ${cu.fullname}`];
+        if (!mios.length) partes.push("No perteneces a ningún grupo en este curso.");
+        for (const g of mios) {
+          const miembros = await m.participantes(cu.id, g.id).catch(() => []);
+          const nombres = miembros
+            .filter((u) => !esProfesor(u))
+            .map((u) => (u.id === userid ? `${u.fullname} (tú)` : u.fullname))
+            .sort();
+          const titulo = /^grupo\b/i.test(g.name) ? g.name : `Grupo ${g.name}`;
+          partes.push(`## ${titulo} (${nombres.length} integrantes)`, ...nombres.map((n) => `- ${n}`));
+        }
+        const otros = todos.filter((g) => !mios.some((x) => x.id === g.id));
+        if (otros.length) partes.push(`Otros grupos del curso: ${otros.map((g) => g.name).join(", ")} (Moodle no muestra sus integrantes a estudiantes).`);
+        return partes.join("\n");
+      }),
+    );
+    const txt = bloques.filter(Boolean).join("\n\n");
+    return txt || "No perteneces a ningún grupo en tus cursos.";
   },
 );
 

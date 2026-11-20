@@ -160,6 +160,26 @@ export class Moodle {
     return { intentos, mejor };
   }
 
+  /** Participantes de un curso (opcionalmente de un grupo). Un estudiante solo puede pedir sus propios grupos. */
+  async participantes(courseid, groupid) {
+    const options = [{ name: "userfields", value: "id,fullname,email,lastcourseaccess,roles" }];
+    if (groupid) options.push({ name: "groupid", value: groupid });
+    return this.llamarCache("core_enrol_get_enrolled_users", { courseid, options });
+  }
+
+  /** Mis grupos en un curso. */
+  async misGrupos(courseid) {
+    const { userid } = await this.sitio();
+    const r = await this.llamarCache("core_group_get_course_user_groups", { courseid, userid });
+    return r.groups;
+  }
+
+  /** Nombres de todos los grupos visibles del curso (sin integrantes). */
+  async gruposDelCurso(courseid) {
+    const r = await this.llamarCache("core_group_get_groups_for_selector", { courseid }).catch(() => ({ groups: [] }));
+    return r.groups.filter((g) => Number(g.id) > 0).map((g) => ({ id: Number(g.id), name: g.name }));
+  }
+
   /** URL de archivo con token (pluginfile → webservice/pluginfile). */
   urlArchivo(fileurl) {
     const u = new URL(fileurl.replace("/pluginfile.php", "/webservice/pluginfile.php").replace("/webservice/webservice/", "/webservice/"));
@@ -242,6 +262,26 @@ export function faltan(ts) {
   const txt = abs < 60 ? `${abs} min` : abs < 48 * 60 ? `${Math.round(abs / 60)} h` : `${Math.round(abs / 1440)} días`;
   return min >= 0 ? `faltan ${txt}` : `venció hace ${txt}`;
 }
+
+/** "hace 13 h", "hace 4 días", "nunca" */
+export function hace(ts, ahora = Date.now() / 1000) {
+  if (!ts) return "nunca";
+  const min = Math.max(0, Math.round((ahora - ts) / 60));
+  if (min < 1) return "ahora";
+  if (min < 60) return `hace ${min} min`;
+  if (min < 48 * 60) return `hace ${Math.round(min / 60)} h`;
+  return `hace ${Math.round(min / 1440)} días`;
+}
+
+const ROLES = {
+  editingteacher: "Profesor",
+  teacher: "Profesor (sin edición)",
+  student: "Estudiante",
+  manager: "Gestor",
+  guest: "Invitado",
+};
+export const nombreRol = (r) => r.name || ROLES[r.shortname] || r.shortname;
+export const esProfesor = (u) => (u.roles ?? []).some((r) => /teacher|manager/.test(r.shortname));
 
 const ENTIDADES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", aacute: "á", eacute: "é", iacute: "í", oacute: "ó", uacute: "ú", ntilde: "ñ", Aacute: "Á", Eacute: "É", Iacute: "Í", Oacute: "Ó", Uacute: "Ú", Ntilde: "Ñ", uuml: "ü", iquest: "¿", iexcl: "¡", ndash: "–", mdash: "—", laquo: "«", raquo: "»", hellip: "…", deg: "°", ordm: "º", ordf: "ª" };
 

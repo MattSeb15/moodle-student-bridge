@@ -1,7 +1,34 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { strToU8, zipSync } from "fflate";
-import { Moodle, MoodleError, aplanar, htmlATexto, normalizar, textoOffice } from "../src/moodle.js";
+import { Moodle, MoodleError, aplanar, esProfesor, hace, htmlATexto, nombreRol, normalizar, textoOffice } from "../src/moodle.js";
+
+test("hace: tiempo relativo del último acceso", () => {
+  const ahora = 1_000_000;
+  assert.equal(hace(0, ahora), "nunca");
+  assert.equal(hace(ahora - 20, ahora), "ahora");
+  assert.equal(hace(ahora - 180, ahora), "hace 3 min");
+  assert.equal(hace(ahora - 13 * 3600, ahora), "hace 13 h");
+  assert.equal(hace(ahora - 4 * 86400, ahora), "hace 4 días");
+});
+
+test("roles: nombres legibles y detección de profesores", () => {
+  assert.equal(nombreRol({ name: "", shortname: "editingteacher" }), "Profesor");
+  assert.equal(nombreRol({ name: "Tutor", shortname: "x" }), "Tutor");
+  assert.equal(esProfesor({ roles: [{ shortname: "teacher" }] }), true);
+  assert.equal(esProfesor({ roles: [{ shortname: "student" }] }), false);
+});
+
+test("Moodle.gruposDelCurso ignora 'Todos los participantes' y tolera falta de permisos", async () => {
+  globalThis.fetch = async (_u, init) => {
+    const fn = new URLSearchParams(init.body).get("wsfunction");
+    if (fn === "core_group_get_groups_for_selector")
+      return Response.json({ groups: [{ id: "0", name: "Todos" }, { id: "25", name: "5" }] });
+    return Response.json({ exception: "x", errorcode: "nopermissions", message: "no" });
+  };
+  const m = new Moodle({ url: "https://m.test", token: "t" });
+  assert.deepEqual(await m.gruposDelCurso(1), [{ id: 25, name: "5" }]);
+});
 import { nombreEvento, pendiente } from "../src/resumen.js";
 import { avisosPendientes, notificacionesNuevas } from "../src/recordar.js";
 
