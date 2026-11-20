@@ -1,4 +1,4 @@
-// Comandos rápidos (prompts MCP). En Claude aparecen como atajos, p. ej. /semana o /como-voy.
+// Comandos rápidos (prompts MCP). En los clientes que los soportan aparecen como atajos, p. ej. /semana o /como-voy.
 // Cada prompt es una instrucción bien armada que combina varias herramientas.
 
 import { z } from "zod";

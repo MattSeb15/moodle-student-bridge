@@ -460,7 +460,7 @@ export function registrarEscritura({ herramienta, moodle, resolverTarea, resolve
       return { conversacion: c.id, nombre: "tú mismo (notas personales)", propio: true };
     }
     const convs = await m.conversaciones(50);
-    // Modo anónimo: el usuario (o Claude) puede escribir a alguien por su alias.
+    // Modo anónimo: el usuario (o el asistente) puede escribir a alguien por su alias.
     const porAlias = resolverAlias(d);
     if (porAlias) {
       const c = convs.find((cv) => cv.members.some((x) => x.id === porAlias.id) && cv.members.length <= 2);

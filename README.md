@@ -120,7 +120,12 @@ MOODLE_TOKEN=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 MOODLE_TZ=America/Guayaquil   # optional
 ```
 
-## 2. Connect it to Claude
+## 2. Connect it to Claude (or another MCP client)
+
+It's a standard MCP server: it also works with **Gemini CLI, ChatGPT, VS Code Copilot, Cursor,
+LM Studio, Open WebUI / Ollama, Codex CLI** and others. Setup for each one (Spanish):
+[docs/CLIENTES.md](docs/CLIENTES.md). Claude remains the primary, most tested client.
+
 
 **Claude Desktop (easiest):** download `moodle-student-bridge.mcpb` from the
 [latest release](https://github.com/MattSeb15/moodle-student-bridge/releases/latest), double-click it

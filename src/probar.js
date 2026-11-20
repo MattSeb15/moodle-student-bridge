@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Prueba de extremo a extremo: arranca el servidor MCP como lo haría Claude y llama herramientas.
+// Prueba de extremo a extremo: arranca el servidor MCP como lo haría un cliente MCP (Claude, Gemini, ChatGPT…) y llama herramientas.
 // Uso: npm run probar                       → quien_soy + proximos_vencimientos
 //      npm run probar -- ver_tarea '{"tarea":"proyecto"}'
 

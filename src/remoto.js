@@ -50,7 +50,7 @@ function enviarHtml(res, status, html) {
 /** GET /d/<id>: entrega el archivo (lo pide a Moodle en el momento; el token no sale del servidor). */
 async function servirDescarga(id, res, log) {
   const e = enlaces.tomarDescarga(id);
-  if (!e) return enviarHtml(res, 404, pagina("Enlace no disponible", '<p class="mal">Este enlace caducó o ya se usó.</p><p>Pídele a Claude uno nuevo.</p>'));
+  if (!e) return enviarHtml(res, 404, pagina("Enlace no disponible", '<p class="mal">Este enlace caducó o ya se usó.</p><p>Pídele uno nuevo al asistente.</p>'));
   try {
     const { nombre, tipo, datos } = await e.generar();
     res.writeHead(200, {
@@ -78,7 +78,7 @@ function formularioSubida(id, e, aviso = "") {
 <form method="post" enctype="multipart/form-data" action="/subir/${escHtml(id)}">
 <input type="file" name="archivo" required ${r.maxArchivos > 1 ? "multiple" : ""} ${r.extensiones ? `accept="${escHtml(r.extensiones.join(","))}"` : ""}>
 <br><button type="submit">Subir</button></form>
-<p><small>Subir NO entrega la tarea: después vuelve al chat; Claude te mostrará la vista previa y pedirá tu confirmación.</small></p>`,
+<p><small>Subir NO entrega la tarea: después vuelve al chat; el asistente te mostrará la vista previa y pedirá tu confirmación.</small></p>`,
   );
 }
 
@@ -180,7 +180,7 @@ async function servirConectar(req, res, ruta, conexion, entrada, ip, log) {
     return enviarHtml(
       res,
       200,
-      pagina("Moodle conectado", `<p class="ok">✔ Conectado como <b>${escHtml(nuevo.fullname)}</b> en ${escHtml(nuevo.sitename)}.</p><p><small>${escHtml(persistencia)}</small></p><p>Ya puedes volver a Claude.</p>`),
+      pagina("Moodle conectado", `<p class="ok">✔ Conectado como <b>${escHtml(nuevo.fullname)}</b> en ${escHtml(nuevo.sitename)}.</p><p><small>${escHtml(persistencia)}</small></p><p>Ya puedes volver al chat.</p>`),
     );
   } catch (e) {
     return reintentar(e.message);
@@ -190,9 +190,9 @@ async function servirConectar(req, res, ruta, conexion, entrada, ip, log) {
 /** GET/POST /subir/<id>: página de subida desde el celular, con las reglas de la tarea. */
 async function servirSubida(id, req, res) {
   const e = enlaces.verSubida(id);
-  if (!e) return enviarHtml(res, 404, pagina("Enlace no disponible", '<p class="mal">Este enlace de subida caducó o no existe.</p><p>Pídele a Claude uno nuevo.</p>'));
+  if (!e) return enviarHtml(res, 404, pagina("Enlace no disponible", '<p class="mal">Este enlace de subida caducó o no existe.</p><p>Pídele uno nuevo al asistente.</p>'));
   if (e.cerrada)
-    return enviarHtml(res, 200, pagina("Archivo recibido", `<p class="ok">✔ Ya recibimos: ${e.archivos.map((f) => escHtml(f.nombre)).join(", ")}</p><p>Vuelve al chat y dile a Claude que ya lo subiste.</p>`));
+    return enviarHtml(res, 200, pagina("Archivo recibido", `<p class="ok">✔ Ya recibimos: ${e.archivos.map((f) => escHtml(f.nombre)).join(", ")}</p><p>Vuelve al chat y dile al asistente que ya lo subiste.</p>`));
   if (req.method === "GET") return enviarHtml(res, 200, formularioSubida(id, e));
   if (req.method !== "POST") return enviarHtml(res, 405, pagina("Método no permitido", ""));
 
@@ -227,7 +227,7 @@ async function servirSubida(id, req, res) {
   return enviarHtml(
     res,
     200,
-    pagina("Archivo recibido", `<p class="ok">✔ Recibido: ${recibidos.map((f) => `${escHtml(f.nombre)} (${mb(f.tamano)})`).join(", ")}</p><p>Vuelve al chat y dile a Claude que ya lo subiste. <b>Todavía no se entregó.</b></p>`),
+    pagina("Archivo recibido", `<p class="ok">✔ Recibido: ${recibidos.map((f) => `${escHtml(f.nombre)} (${mb(f.tamano)})`).join(", ")}</p><p>Vuelve al chat y dile al asistente que ya lo subiste. <b>Todavía no se entregó.</b></p>`),
   );
 }
 
@@ -339,7 +339,7 @@ export async function iniciarRemoto(crearServidor, { escritura = false, puerto, 
         if (con[1].length === 24) {
           const e = enlaces.verConectar(con[1]);
           if (e) return await servirConectar(req, res, url.pathname, conexion, { ...e, id: con[1] }, ip, log);
-          return enviarHtml(res, 404, pagina("Enlace no disponible", '<p class="mal">Este enlace caducó o ya se usó. Pídele a Claude uno nuevo (conectar_moodle).</p>'));
+          return enviarHtml(res, 404, pagina("Enlace no disponible", '<p class="mal">Este enlace caducó o ya se usó. Pídele uno nuevo al asistente (conectar_moodle).</p>'));
         }
         if (mismaClave(con[1], clave)) return await servirConectar(req, res, url.pathname, conexion, null, ip, log);
         return responder(res, 404, "No encontrado");

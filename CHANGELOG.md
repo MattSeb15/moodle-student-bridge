@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.9.1 — 2026-11-20
+
+- Guía [docs/CLIENTES.md](docs/CLIENTES.md) para usarlo con otros clientes MCP: Gemini CLI, ChatGPT,
+  VS Code (Copilot), Cursor, Windsurf, LM Studio, Open WebUI / Ollama, `ollmcp` y Codex CLI, con
+  avisos de seguridad para modelos locales.
+- Textos del servidor y de las páginas neutros respecto del asistente ("el asistente" en lugar de
+  "Claude").
+
 ## 1.9.0 — 2026-11-20
 
 Renovar el token fácilmente. / Easy token renewal.

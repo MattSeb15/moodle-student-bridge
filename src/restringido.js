@@ -1,4 +1,4 @@
-// Fase 6 — MODO RESTRINGIDO: cuestionarios desde Claude.
+// Fase 6 — MODO RESTRINGIDO: cuestionarios desde el asistente.
 //
 // Existe SOLO para pruebas y para demostrar lo que el MCP es capaz de hacer. Desactivado por defecto.
 // Barreras:

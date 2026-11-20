@@ -169,7 +169,7 @@ export function registrarEstudio({ herramienta, moodle, resolverCurso, remoto = 
         `# Revisión: ${q.name}`,
         `${q.curso} · intento ${a.attempt} de ${terminados.length} terminado(s) · ${fecha(a.timefinish)}`,
         `Nota: ${rv.grade ?? "—"}${q.grade ? ` / ${q.grade}` : ""}${a.sumgrades != null && q.sumgrades ? ` (${+a.sumgrades.toFixed(2)} de ${q.sumgrades} puntos)` : ""}`,
-        ocultos.length ? `ℹ El profesor oculta ${ocultos.join(", ")}: Moodle no las muestra, pero puedes pedirle a Claude que te explique cada pregunta.` : "",
+        ocultos.length ? `ℹ El profesor oculta ${ocultos.join(", ")}: Moodle no las muestra, pero puedes pedirle al asistente que te explique cada pregunta.` : "",
       ];
       for (const pq of rv.questions ?? []) {
         const { enunciado, respuesta, retro } = parsearPregunta(pq.html);
