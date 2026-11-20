@@ -8,6 +8,7 @@ import { z } from "zod";
 import { MoodleError, faltan, fecha, hace, htmlATexto, normalizar } from "./moodle.js";
 import { analizarTarea } from "./escritura.js";
 import { nombreEvento } from "./resumen.js";
+import { enlaces } from "./enlaces.js";
 
 /** "(SOF) FISICA - A" → "FISICA" */
 export const nombreMateria = (c) => (c?.fullname ?? "").replace(/^\([^)]*\)\s*/, "").replace(/\s+-\s+[A-Z0-9]{1,3}$/, "").trim() || c?.shortname || "";
@@ -139,7 +140,12 @@ export function registrarOrganizacion({ herramienta, moodle, resolverCurso, remo
         partes.push(`- ${hora}${dur} · ${tipoTxt} · ${nombreEvento(e)}${porId.get(e.courseid) ? ` — ${nombreMateria(porId.get(e.courseid))}` : ""}${e.location ? ` · 📍 ${e.location}` : ""}`);
       }
 
-      if (exportar_ics && remoto) partes.push("", "📅 En modo remoto no se puede guardar un archivo .ics en tu dispositivo: usa suscripcion=true para obtener el enlace que se actualiza solo.");
+      if (exportar_ics && remoto && eventos.length) {
+        const nombre = `calendario-moodle${c ? `-${c.id}` : ""}.ics`;
+        const ics = generarIcs(eventos, { host: new URL(m.url).host, cursos: porId });
+        const l = enlaces.descarga(async () => ({ nombre, tipo: "text/calendar; charset=utf-8", datos: Buffer.from(ics) }), { nombre });
+        partes.push("", `📅 [Descargar ${nombre}](${l.url}) · enlace de un solo uso, válido 15 min. Ábrelo en el celular para añadirlo a tu calendario (es una copia: no se actualiza sola; para eso usa suscripcion=true).`);
+      }
       if (exportar_ics && !remoto && eventos.length) {
         const base = resolve(process.env.MOODLE_DESCARGAS || join(homedir(), "Downloads", "moodle-student-bridge"));
         await mkdir(base, { recursive: true });

@@ -87,6 +87,9 @@ function motivoContenidoMovil(params = {}, escritura) {
 /** Devuelve null si se permite, o el motivo del rechazo. */
 export function motivoFuncionNoPermitida(funcion, { escritura = false, params } = {}) {
   if (funcion === "tool_mobile_get_content") return motivoContenidoMovil(params, escritura);
+  // Solo lectura de "Mis archivos privados" (no de otras áreas de archivos).
+  if (funcion === "core_files_get_files")
+    return params?.component === "user" && params?.filearea === "private" ? null : "core_files_get_files solo está permitido para tus archivos privados.";
   if (FUNCIONES_LECTURA.has(funcion)) return null;
   if (FUNCIONES_ESCRITURA.has(funcion)) return escritura ? null : `"${funcion}" modifica Moodle y el modo escritura está desactivado.`;
   return `"${funcion}" no está en la lista de funciones permitidas de moodle-student-bridge.`;

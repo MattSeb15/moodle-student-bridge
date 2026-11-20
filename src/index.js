@@ -16,6 +16,7 @@ import { registrarAsistencia } from "./asistencia.js";
 import { Sitios, leerSitios } from "./sitios.js";
 import { Anonimizador } from "./privacidad.js";
 import { registrarPrompts } from "./prompts.js";
+import { enlaces } from "./enlaces.js";
 import { createHash } from "node:crypto";
 
 cargarEnv();
@@ -59,7 +60,7 @@ const anonimo = new Anonimizador({
 });
 sitios.alCambiar.push(() => (anonimo.listoHasta = 0));
 
-const INFO_SERVIDOR = { name: "moodle-student-bridge", version: "1.6.0" };
+const INFO_SERVIDOR = { name: "moodle-student-bridge", version: "1.7.0" };
 const OPCIONES_SERVIDOR = {
     instructions:
       "Herramientas para el Moodle del estudiante. Las de lectura se pueden usar libremente. " +
@@ -404,8 +405,19 @@ herramienta(
   async ({ url }) => {
     const m = moodle();
     if (new URL(url).origin !== new URL(m.url).origin) throw new MoodleError("La URL no pertenece al sitio Moodle configurado.");
-    const { ruta, tipo, datos } = await m.descargar(url);
-    const cab = `Archivo guardado en: ${ruta}\nTipo: ${tipo}\n`;
+    let ruta, tipo, datos, cab;
+    if (MODO_REMOTO) {
+      // En remoto no se guarda en el disco del servidor: se lee en memoria y se ofrece un enlace temporal.
+      datos = await m.bajar(url);
+      ruta = decodeURIComponent(new URL(url).pathname.split("/").pop() || "archivo");
+      tipo = /\.pdf$/i.test(ruta) ? "application/pdf" : "application/octet-stream";
+      const nombre = ruta;
+      const l = enlaces.descarga(async () => ({ nombre, tipo, datos }), { nombre });
+      cab = `Archivo: ${nombre}\n⬇ Descargar el original: ${l.url} (un solo uso, 15 min)\n`;
+    } else {
+      ({ ruta, tipo, datos } = await m.descargar(url));
+      cab = `Archivo guardado en: ${ruta}\nTipo: ${tipo}\n`;
+    }
     if (tipo.includes("pdf") || ruta.toLowerCase().endsWith(".pdf")) {
       const pdf = await getDocumentProxy(new Uint8Array(datos));
       const { totalPages, text } = await extractText(pdf, { mergePages: true });
@@ -599,6 +611,17 @@ herramienta(
 registrarEstudio({ herramienta, moodle, resolverCurso, remoto: MODO_REMOTO });
 // Fase 3: organización (solo lectura).
 registrarOrganizacion({ herramienta, moodle, resolverCurso, remoto: MODO_REMOTO });
+
+herramienta(
+  "archivos_privados",
+  "Lista tus archivos privados de Moodle (\"Mis archivos privados\"). Puedes subir ahí un archivo desde la app oficial de Moodle y luego entregarlo con preparar_entrega (privados).",
+  {},
+  async () => {
+    const fs = await moodle().archivosPrivados();
+    if (!fs.length) return "No tienes archivos privados. Puedes subirlos desde la app de Moodle (menú → Archivos) o desde la web (Mis archivos privados).";
+    return ["# Mis archivos privados", ...fs.map((f) => `- ${f.ruta} (${Math.ceil((f.filesize ?? 0) / 1024)} KB · ${fecha(f.timemodified)})`), "", "Para entregar uno: preparar_entrega con privados=[\"nombre\"]."].join("\n");
+  },
+);
 
 // Herramientas que modifican Moodle: solo si el usuario las activa explícitamente.
 const confirmaciones = MODO_ESCRITURA ? registrarEscritura({ herramienta, moodle, resolverTarea, resolverCurso, resolverAlias: (t) => anonimo.resolver(t), remoto: MODO_REMOTO }) : null;

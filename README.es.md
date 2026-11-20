@@ -41,6 +41,7 @@ con su propia cuenta. Funciona con cualquier Moodle que tenga la app móvil habi
 | `buscar` | Busca un tema en secciones, actividades, archivos y foros; opcionalmente dentro de los PDF y documentos |
 | `participantes` | Profesores y compañeros del curso con rol y último acceso; filtra por tu grupo, nombre o rol |
 | `mis_grupos` | Tus grupos en cada curso con sus integrantes (Moodle no muestra a estudiantes los integrantes de grupos ajenos) |
+| `archivos_privados` | Tus archivos privados de Moodle (se puede entregar desde ahí) |
 | `quien_soy` | Comprueba con qué cuenta estás conectado |
 | `estado_conexion` | Diagnóstico: token, versión, modo y qué funciones admite tu Moodle |
 
@@ -141,8 +142,9 @@ npm run remoto                                   # + un túnel, o despliega el D
 ```
 
 URL del conector: `https://tu-dominio/mcp/<MOODLE_REMOTO_CLAVE>`. Tu token de Moodle se queda en tu
-servidor. Por defecto solo lectura; en remoto la escritura exige **dos** variables:
-`MOODLE_ESCRITURA=1` y `MOODLE_REMOTO_ESCRITURA=1`. Guía completa: [docs/REMOTO.md](docs/REMOTO.md).
+servidor. Los archivos funcionan con **enlaces temporales en el chat**: descargas (sueltas o en ZIP) y
+una página para subir entregas desde el celular. Por defecto solo lectura; en remoto la escritura
+exige **dos** variables: `MOODLE_ESCRITURA=1` y `MOODLE_REMOTO_ESCRITURA=1`. Guía completa: [docs/REMOTO.md](docs/REMOTO.md).
 
 ## Modo escritura (opcional)
 
@@ -151,7 +153,8 @@ para **modificar** tu Moodle:
 
 | Herramienta | Qué prepara |
 |---|---|
-| `preparar_entrega` | Entregar o **editar** una tarea: archivos locales y/o texto en línea, modo `reemplazar` o `agregar` |
+| `preparar_entrega` | Entregar o **editar** una tarea: archivos locales, lo subido desde el celular (`subida`), archivos privados (`privados`) y/o texto en línea; modo `reemplazar` o `agregar` |
+| `preparar_subida` | Modo remoto: página temporal para subir desde el celular, con las reglas de la tarea |
 | `preparar_borrado_entrega` | **Eliminar** tu entrega |
 | `preparar_mensaje` | Mensaje privado (`"yo"` = tus notas personales, un id de conversación o un nombre) |
 | `preparar_publicacion_foro` | Responder en una discusión o abrir una nueva |

@@ -58,7 +58,8 @@ test("servidor remoto: rutas, clave y herramientas por HTTP", async () => {
     await c.connect(new StreamableHTTPClientTransport(new URL(`${base}/mcp/${clave}`)));
     const nombres = (await c.listTools()).tools.map((t) => t.name);
     assert.ok(nombres.includes("resumen_semanal") && nombres.includes("asistencia"));
-    assert.ok(!nombres.includes("descargar_materiales"), "en remoto no se descargan archivos al servidor");
+    assert.ok(nombres.includes("descargar_materiales") && nombres.includes("archivos_privados"), "en remoto descarga con enlaces");
+    assert.ok(!nombres.includes("preparar_subida"), "subir requiere modo escritura");
     assert.ok(!nombres.some((n) => n.startsWith("preparar_")), "sin modo escritura");
     assert.equal((await c.listPrompts()).prompts.length, 5);
     await c.close();
@@ -84,7 +85,8 @@ test("servidor remoto: la escritura exige doble llave y nunca sube archivos loca
     assert.ok((await c.listTools()).tools.some((t) => t.name === "preparar_entrega"));
     const r = await c.callTool({ name: "preparar_entrega", arguments: { tarea: "1", archivos: ["C:/tarea.zip"] } });
     assert.equal(r.isError, true);
-    assert.match(r.content[0].text, /En modo remoto no se pueden subir archivos/);
+    assert.match(r.content[0].text, /En modo remoto no se pueden leer archivos del dispositivo/);
+    assert.ok((await c.listTools()).tools.some((t) => t.name === "preparar_subida"));
     await c.close();
   } finally {
     doble.srv.kill();

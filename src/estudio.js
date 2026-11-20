@@ -3,7 +3,9 @@
 
 import { mkdir, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
-import { extname, join, resolve } from "node:path";
+import { extname, join, resolve, sep } from "node:path";
+import { zipSync } from "fflate";
+import { enlaces } from "./enlaces.js";
 import { z } from "zod";
 import { extractText, getDocumentProxy } from "unpdf";
 import { MoodleError, fecha, hace, htmlATexto, normalizar, textoOffice } from "./moodle.js";
@@ -335,11 +337,13 @@ export function registrarEstudio({ herramienta, moodle, resolverCurso, remoto = 
     },
   );
 
-  // ---------------- descargar_materiales (no en remoto: el servidor no tiene acceso al dispositivo del usuario)
+  // ---------------- descargar_materiales (en remoto devuelve enlaces temporales en vez de guardar en disco)
 
-  if (!remoto) herramienta(
+  herramienta(
     "descargar_materiales",
-    "Descarga los archivos de un curso (o de una sección) a tu computadora, organizados en Descargas/moodle-student-bridge/<curso>/<sección>/. No vuelve a bajar lo que ya tienes. No modifica Moodle.",
+    remoto
+      ? "Descarga los archivos de un curso (o de una sección): devuelve un enlace a un ZIP con todo y enlaces a cada archivo, para abrirlos desde el celular o el navegador. Enlaces temporales de un solo uso. No modifica Moodle."
+      : "Descarga los archivos de un curso (o de una sección) a tu computadora, organizados en Descargas/moodle-student-bridge/<curso>/<sección>/. No vuelve a bajar lo que ya tienes. No modifica Moodle.",
     {
       curso: z.string().describe("Id o parte del nombre del curso"),
       seccion: z.string().optional().describe("Parte del nombre de la sección (opcional)"),
@@ -374,6 +378,39 @@ export function registrarEstudio({ herramienta, moodle, resolverCurso, remoto = 
       const MAX_BYTES = 500 * 1048576;
       const totalBytes = archivos.reduce((s, f) => s + (f.filesize ?? 0), 0);
       const mb = (b) => `${(b / 1048576).toFixed(1)} MB`;
+
+      // Modo remoto: en vez de escribir en el disco del servidor, enlaces temporales para el celular.
+      if (remoto && !solo_listar) {
+        const MAX_ZIP = 150 * 1048576;
+        if (totalBytes > MAX_ZIP) return `Son ${mb(totalBytes)}: supera el máximo de ${mb(MAX_ZIP)} por ZIP. Filtra por sección o por tipos.`;
+        const rel = (f) => f.dest.slice(base.length + 1).split(sep).join("/");
+        const zipNombre = `${nombreSeguro(c.shortname || c.fullname, 60)}${seccion ? `-${nombreSeguro(seccion, 40)}` : ""}.zip`;
+        const zip = enlaces.descarga(
+          async () => {
+            const entradas = {};
+            for (const f of archivos) entradas[rel(f)] = new Uint8Array(await m.bajar(f.fileurl));
+            return { nombre: zipNombre, tipo: "application/zip", datos: Buffer.from(zipSync(entradas, { level: 0 })) };
+          },
+          { nombre: zipNombre },
+        );
+        const sueltos = archivos.slice(0, 25).map((f) => {
+          const l = enlaces.descarga(async () => ({ nombre: f.filename, tipo: f.mimetype, datos: await m.bajar(f.fileurl) }), { nombre: f.filename });
+          return `- [${f.filename}](${l.url}) (${mb(f.filesize ?? 0)})`;
+        });
+        return [
+          `# ${c.fullname}${seccion ? ` · ${seccion}` : ""}: ${archivos.length} archivos (${mb(totalBytes)})`,
+          "",
+          `📦 [Descargar todo en un ZIP](${zip.url})`,
+          "",
+          ...sueltos,
+          archivos.length > 25 ? `… y ${archivos.length - 25} más (incluidos en el ZIP).` : "",
+          "",
+          "Enlaces temporales de un solo uso, válidos 15 minutos. Muéstraselos al usuario tal cual (son privados: no los compartas).",
+        ]
+          .filter((x) => x !== "")
+          .join("\n");
+      }
+
       if (solo_listar)
         return [`Se descargarían ${archivos.length} archivos (${mb(totalBytes)}) en:`, base, "", ...archivos.slice(0, 80).map((f) => `- ${f.dest.slice(base.length + 1)} (${mb(f.filesize ?? 0)})`)].join("\n");
       if (archivos.length > MAX_ARCHIVOS || totalBytes > MAX_BYTES)

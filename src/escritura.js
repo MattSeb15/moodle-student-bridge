@@ -11,6 +11,7 @@ import { randomInt } from "node:crypto";
 import { appendFile, mkdir, readFile, realpath, stat } from "node:fs/promises";
 import { motivoArchivoBloqueado } from "./seguridad.js";
 import { ejecutarAsistencia } from "./asistencia.js";
+import { enlaces } from "./enlaces.js";
 import { homedir } from "node:os";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { z } from "zod";
@@ -249,6 +250,33 @@ export async function leerArchivosLocales(rutas) {
   return salida;
 }
 
+/**
+ * Junta los archivos a entregar desde sus tres orígenes posibles:
+ *  - rutas locales (solo en modo local; con las protecciones de leerArchivosLocales)
+ *  - una subida hecha desde el celular con preparar_subida (modo remoto)
+ *  - "Mis archivos privados" de Moodle
+ * Cada elemento trae `obtener()` para leer los bytes recién al confirmar.
+ */
+export async function reunirArchivos(m, { archivos = [], subida, privados = [] } = {}) {
+  const salida = [];
+  for (const f of await leerArchivosLocales(archivos)) salida.push({ ...f, origen: "local", obtener: () => readFile(f.ruta) });
+  if (subida)
+    for (const f of enlaces.archivosDe(subida)) salida.push({ nombre: f.nombre, tamano: f.tamano, origen: "subida", obtener: async () => f.datos });
+  if (privados.length) {
+    const lista = await m.archivosPrivados();
+    for (const p of privados) {
+      const q = normalizar(p.replace(/^\/+/, ""));
+      let hallados = lista.filter((f) => normalizar(f.ruta.replace(/^\/+/, "")) === q || normalizar(f.filename) === q);
+      if (!hallados.length) hallados = lista.filter((f) => normalizar(f.ruta).includes(q));
+      if (!hallados.length) throw new MoodleError(`No encontré "${p}" en tus archivos privados. Usa archivos_privados para ver la lista.`);
+      if (hallados.length > 1) throw new MoodleError(`"${p}" coincide con varios archivos privados: ${hallados.map((f) => f.ruta).join(", ")}.`);
+      const f = hallados[0];
+      salida.push({ nombre: f.filename, tamano: f.filesize, origen: "privado", obtener: () => m.bajar(f.fileurl) });
+    }
+  }
+  return salida;
+}
+
 /** Comprueba archivos/texto contra las reglas de la tarea. Devuelve problemas (bloqueos) y avisos. */
 export function validarContenido(a, { archivosNuevos = [], modo = "reemplazar", texto }) {
   const problemas = [];
@@ -309,18 +337,22 @@ export function registrarEscritura({ herramienta, moodle, resolverTarea, resolve
     {
       tarea: z.string().describe("Id o nombre de la tarea"),
       curso: z.string().optional(),
-      archivos: z.array(z.string()).optional().describe("Rutas locales de los archivos a entregar"),
+      archivos: z.array(z.string()).optional().describe(remoto ? "No disponible en remoto: usa subida o privados" : "Rutas locales de los archivos a entregar"),
+      subida: z.string().optional().describe("Id de una subida hecha con preparar_subida, o 'ultima' para la más reciente"),
+      privados: z.array(z.string()).optional().describe("Nombres de archivos de 'Mis archivos privados' de Moodle (ver archivos_privados)"),
       texto: z.string().optional().describe("Texto en línea (HTML o texto plano), si la tarea lo admite"),
       modo: z.enum(["reemplazar", "agregar"]).default("reemplazar").describe("reemplazar los archivos actuales o agregarlos a los existentes"),
       enviar_para_calificar: z.boolean().default(true).describe("En tareas con borradores: además de guardar, enviarla para calificar"),
     },
-    async ({ tarea, curso, archivos = [], texto, modo = "reemplazar", enviar_para_calificar = true }) => {
-      if (!archivos.length && texto === undefined) throw new MoodleError("Indica archivos y/o texto para entregar.");
+    async ({ tarea, curso, archivos = [], subida, privados = [], texto, modo = "reemplazar", enviar_para_calificar = true }) => {
+      if (!archivos.length && !subida && !privados.length && texto === undefined) throw new MoodleError("Indica archivos, una subida, archivos privados y/o texto para entregar.");
       if (remoto && archivos.length)
-        throw new MoodleError("En modo remoto no se pueden subir archivos: el servidor no tiene acceso a tu dispositivo. Usa texto en línea o el MCP local en tu computadora.");
+        throw new MoodleError("En modo remoto no se pueden leer archivos del dispositivo: usa preparar_subida (enlace para subir desde el celular) o tus archivos privados de Moodle.");
       const t = await resolverTarea(tarea, curso);
       const a = await analizarTarea(moodle(), t);
-      const nuevos = await leerArchivosLocales(archivos);
+      const idSubida = subida ? (subida === "ultima" ? enlaces.ultimaSubidaConArchivos() : subida) : undefined;
+      if (subida && !idSubida) throw new MoodleError("No hay ninguna subida con archivos. Crea una con preparar_subida y sube el archivo.");
+      const nuevos = await reunirArchivos(moodle(), { archivos, subida: idSubida, privados });
       const v = validarContenido(a, { archivosNuevos: nuevos, modo, texto });
       const bloqueos = [...a.bloqueos, ...v.problemas];
 
@@ -347,7 +379,9 @@ export function registrarEscritura({ herramienta, moodle, resolverTarea, resolve
         tipo: "entrega",
         assignid: t.id,
         nombre: t.name,
-        archivos: nuevos.map((f) => f.ruta),
+        archivos: nuevos.filter((f) => f.origen === "local").map((f) => f.ruta),
+        subida: idSubida,
+        privados,
         texto,
         modo,
         enviar: !!(t.submissiondrafts && enviar_para_calificar),
@@ -356,6 +390,32 @@ export function registrarEscritura({ herramienta, moodle, resolverTarea, resolve
       return r.join("\n") + (t.requiresubmissionstatement ? "\n\nAl confirmar hay que pasar aceptar_declaracion=true (el usuario debe aceptarla)." : "") + pie(codigo);
     },
   );
+
+  // ---------------- subir desde el celular (solo remoto)
+
+  if (remoto)
+    herramienta(
+      "preparar_subida",
+      "Modo remoto: crea un enlace temporal (30 min, un solo uso) a una página donde el usuario elige el archivo desde su celular o computadora. La página ya aplica las reglas de la tarea (tipos, tamaño, cantidad). Subir NO entrega: después usa preparar_entrega con subida.",
+      { tarea: z.string().describe("Id o nombre de la tarea"), curso: z.string().optional() },
+      async ({ tarea, curso }) => {
+        const t = await resolverTarea(tarea, curso);
+        const a = await analizarTarea(moodle(), t);
+        if (a.bloqueos.length) return [`# ${t.name}`, ...lineas("⛔ No se puede entregar:", a.bloqueos)].join("\n");
+        if (!a.archivosOn) return `⛔ "${t.name}" no acepta archivos${a.textoOn ? " (solo texto en línea: usa preparar_entrega con texto)" : ""}.`;
+        const extensiones = a.tipos && !a.tipos.desconocidos.length ? [...a.tipos.extensiones] : null;
+        const l = enlaces.subida({ tarea: t.name, curso: t.curso, extensiones, maxBytes: a.maxBytes || 25 * 1048576, maxArchivos: a.maxArchivos || 1 });
+        return [
+          `# Subir archivo para: ${t.name}`,
+          `📤 [Elegir y subir el archivo](${l.url})`,
+          `Reglas: ${extensiones ? extensiones.join(", ") : "cualquier tipo"} · hasta ${bytes(a.maxBytes || 25 * 1048576)} · máx. ${a.maxArchivos || 1} archivo(s).`,
+          ...lineas("⚠ Avisos de la tarea:", a.avisos),
+          "",
+          `Id de la subida: ${l.id}`,
+          "Enlace privado, de un solo uso y válido 30 min. Muéstraselo al usuario. Cuando diga que ya subió el archivo, llama a preparar_entrega con subida=<id> (o 'ultima').",
+        ].join("\n");
+      },
+    );
 
   herramienta(
     "preparar_borrado_entrega",
@@ -620,7 +680,7 @@ async function ejecutarEntrega(m, acc, { aceptar_declaracion, resolverTarea }) {
   m._cache.clear();
   const t = await resolverTarea(String(acc.assignid));
   const a = await analizarTarea(m, t);
-  const nuevos = await leerArchivosLocales(acc.archivos);
+  const nuevos = await reunirArchivos(m, acc);
   const v = validarContenido(a, { archivosNuevos: nuevos, modo: acc.modo, texto: acc.texto });
   const bloqueos = [...a.bloqueos, ...v.problemas];
   if (bloqueos.length) throw new MoodleError(`Cancelado, no se envió nada: ${bloqueos.join(" ")}`);
@@ -638,7 +698,7 @@ async function ejecutarEntrega(m, acc, { aceptar_declaracion, resolverTarea }) {
     const conservar = acc.modo === "agregar" || !nuevos.length ? a.archivosActuales : [];
     const subir = [];
     for (const f of conservar) subir.push({ nombre: f.filename, datos: await m.bajar(f.fileurl) });
-    for (const f of nuevos) subir.push({ nombre: f.nombre, datos: await readFile(f.ruta) });
+    for (const f of nuevos) subir.push({ nombre: f.nombre, datos: await f.obtener() });
     const itemid = subir.length
       ? await m.subirBorrador(subir)
       : (await m.llamar("core_files_get_unused_draft_itemid", {})).itemid;
@@ -658,6 +718,9 @@ async function ejecutarEntrega(m, acc, { aceptar_declaracion, resolverTarea }) {
     const w = await m.llamar("mod_assign_submit_for_grading", { assignmentid: t.id, acceptsubmissionstatement: !!aceptar_declaracion });
     if (Array.isArray(w) && w.length) throw new MoodleError(`Se guardó como borrador, pero no se pudo enviar para calificar: ${w.map((x) => x.message ?? x.item).join("; ")}`);
   }
+
+  // La subida temporal ya no hace falta: se borra de la memoria del servidor.
+  if (acc.subida) enlaces.borrar(acc.subida);
 
   // 6. Verificar lo que quedó en Moodle.
   m._cache.clear();

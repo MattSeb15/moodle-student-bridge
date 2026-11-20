@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.7.0 — 2026-11-20
+
+Archivos en modo remoto. / Files in remote mode.
+
+- Descargas por enlace temporal (un solo uso, 15 min): `descargar_materiales` da un ZIP y cada
+  archivo; `leer_archivo` y el `.ics` del calendario también dan enlace. El servidor pide el archivo a
+  Moodle en el momento: el token nunca aparece en el enlace.
+- `preparar_subida` (remoto + escritura): página temporal (30 min) para subir el archivo desde el
+  celular, que valida en el momento tipos, tamaño y cantidad según la tarea. Luego
+  `preparar_entrega` con `subida` (o `"ultima"`) y `confirmar`; la subida se borra al entregar.
+- `archivos_privados` y `preparar_entrega` con `privados`: entregar un archivo subido a "Mis
+  archivos privados" desde la app oficial de Moodle (también en local).
+- Seguridad: enlaces con identificador de 144 bits, páginas sin JavaScript con CSP estricta, límite de
+  memoria para subidas; `core_files_get_files` restringido a los archivos privados del usuario.
+- Nueva variable `MOODLE_REMOTO_URL_PUBLICA`.
+
 ## 1.6.0 — 2026-11-20
 
 Modo remoto. / Remote mode.

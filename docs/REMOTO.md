@@ -57,6 +57,7 @@ Fly.io, un VPS…), configura estas variables **como secretos**:
 | `MOODLE_TOKEN` | tu token |
 | `MOODLE_REMOTO_CLAVE` | la clave del paso 1 |
 | `MOODLE_TZ` | p. ej. `America/Guayaquil` |
+| `MOODLE_REMOTO_URL_PUBLICA` | `https://mi-moodle.onrender.com` (para los enlaces de archivos) |
 | `MOODLE_REMOTO_HOSTS` | tu dominio, p. ej. `mi-moodle.onrender.com` (protección extra) |
 
 ```bash
@@ -74,14 +75,43 @@ El contenedor corre sin root, expone `/salud` para los chequeos y escucha en el 
 2. Nombre: `Moodle`. URL: `https://tu-dominio/mcp/<MOODLE_REMOTO_CLAVE>`.
 3. Listo: pregúntale *"¿qué tengo que entregar esta semana?"* desde la web o desde la app.
 
+## Archivos desde el celular
+
+El servidor no puede ver los archivos de tu celular ni guardar cosas en él, así que en remoto los
+archivos van por **enlaces temporales** que Claude te muestra en el chat. Necesitas configurar
+`MOODLE_REMOTO_URL_PUBLICA` con la dirección https de tu servidor.
+
+**Descargar** (`descargar_materiales`, `leer_archivo`, calendario `.ics`):
+
+> **Tú:** Pásame los PDF del segundo parcial de Física.
+> **Claude:** 📦 Descargar todo en un ZIP · 📄 Leyes de Kepler.pdf · …
+
+Al abrir el enlace, tu servidor pide el archivo a Moodle y te lo entrega: el token nunca sale del
+servidor ni aparece en el enlace. Los enlaces son de **un solo uso** y caducan a los **15 minutos**.
+
+**Entregar** (modo escritura en remoto):
+
+1. *"Quiero entregar mi informe en el proyecto de Física"* → Claude usa `preparar_subida` y te da un
+   enlace 📤 a una página con las reglas de la tarea (tipos, tamaño y cantidad).
+2. Eliges el archivo en el celular. La página **rechaza en el momento** lo que no cumple. Subir **no**
+   entrega nada.
+3. Le dices *"ya lo subí"*: Claude prepara la entrega con lo subido, te muestra la vista previa con
+   todos los avisos y solo entrega si confirmas.
+4. Tras entregar, o a los **30 minutos**, el archivo se borra del servidor.
+
+**Alternativa — "Mis archivos privados" de Moodle:** si tu Moodle los tiene, sube el archivo desde la
+app oficial de Moodle (Archivos privados) y pide *"entrega el archivo X de mis archivos privados"*
+(`archivos_privados` + `preparar_entrega` con `privados`). Esto también funciona en modo local.
+
 ## Qué cambia en remoto
 
 | | Local | Remoto |
 |---|---|---|
 | Herramientas de lectura, asistencia, comandos rápidos | ✅ | ✅ |
-| `descargar_materiales` | ✅ | ❌ (bajaría al servidor, no a tu celular) |
-| Exportar `.ics` | ✅ | ❌ → usa `suscripcion=true` del calendario |
-| Entregar **archivos** | ✅ | ❌ (el servidor no ve tus archivos); el texto en línea sí |
+| `descargar_materiales` | guarda en Descargas | 🔗 enlace a ZIP y a cada archivo |
+| `leer_archivo` | texto + guarda en Descargas | texto + 🔗 enlace al original |
+| Exportar `.ics` | guarda el archivo | 🔗 enlace (o `suscripcion=true`, que se actualiza solo) |
+| Entregar archivos | rutas de tu PC o archivos privados | 📤 `preparar_subida` o archivos privados |
 | Modo escritura | `MOODLE_ESCRITURA=1` | además `MOODLE_REMOTO_ESCRITURA=1` |
 
 ## Seguridad
@@ -93,6 +123,10 @@ El contenedor corre sin root, expone `/salud` para los chequeos y escucha en el 
 - Límite de 120 peticiones por minuto por IP (`MOODLE_REMOTO_LIMITE`) y 1 MB por petición.
 - Las sesiones caducan tras 30 minutos sin uso.
 - Los registros nunca muestran la clave (salvo una temporal) ni el contenido de las peticiones.
+- Enlaces de archivos: identificador aleatorio de 144 bits, de un solo uso, caducan (15 min las
+  descargas, 30 min las subidas), páginas sin JavaScript con CSP estricta, solo archivos de tu propio
+  Moodle, subidas limitadas en tamaño (y 120 MB en total) y borradas tras usarse. No compartas los
+  enlaces mientras estén vigentes.
 - Si se filtra la URL: cambia `MOODLE_REMOTO_CLAVE`, reinicia y actualiza el conector. Si crees que
   también se expuso tu token de Moodle, regénéralo.
 
@@ -101,6 +135,7 @@ El contenedor corre sin root, expone `/salud` para los chequeos y escucha en el 
 | Variable | Uso |
 |---|---|
 | `MOODLE_REMOTO_CLAVE` | Clave secreta de la URL (≥ 32 caracteres) |
+| `MOODLE_REMOTO_URL_PUBLICA` | Dirección https de tu servidor, para crear los enlaces de descarga y subida |
 | `PORT` / `MOODLE_REMOTO_PUERTO` | Puerto (por defecto 3000) |
 | `HOST` / `MOODLE_REMOTO_HOST` | Interfaz (por defecto `127.0.0.1`; en contenedores `0.0.0.0`) |
 | `MOODLE_REMOTO_HOSTS` | Dominios permitidos en la cabecera Host (anti DNS rebinding) |

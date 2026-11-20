@@ -59,6 +59,7 @@ The tool names are in Spanish, but Claude understands requests in any language.
 | `buscar` | Search a course's sections, activities, files and forums; optionally inside PDFs/Office files |
 | `participantes` | Teachers and classmates with role and last access; filter by your group, name or role |
 | `mis_grupos` | Your groups in each course and their members |
+| `archivos_privados` | Your Moodle private files (you can submit from there) |
 | `quien_soy` | Shows which account is connected |
 | `estado_conexion` | Diagnostics: token, Moodle version, mode and which features your Moodle supports |
 
@@ -154,8 +155,9 @@ npm run remoto                                   # + a tunnel, or deploy the Doc
 ```
 
 Connector URL: `https://your-domain/mcp/<MOODLE_REMOTO_CLAVE>`. Your Moodle token stays on your server.
-Read-only by default; in remote mode, write mode needs **both** `MOODLE_ESCRITURA=1` and
-`MOODLE_REMOTO_ESCRITURA=1`. Full guide (Spanish): [docs/REMOTO.md](docs/REMOTO.md).
+Files work through **temporary links in the chat**: downloads (single files or a ZIP) and an upload
+page for submissions from your phone. Read-only by default; in remote mode, write mode needs **both**
+`MOODLE_ESCRITURA=1` and `MOODLE_REMOTO_ESCRITURA=1`. Full guide (Spanish): [docs/REMOTO.md](docs/REMOTO.md).
 
 ## Write mode (optional)
 
@@ -164,7 +166,8 @@ your Moodle:
 
 | Tool | Prepares |
 |---|---|
-| `preparar_entrega` | Submit or **edit** an assignment: local files and/or online text, `reemplazar` (replace) or `agregar` (add) |
+| `preparar_entrega` | Submit or **edit** an assignment: local files, a phone upload (`subida`), private files (`privados`) and/or online text; `reemplazar` (replace) or `agregar` (add) |
+| `preparar_subida` | Remote mode: temporary upload page for your phone, with the assignment's rules |
 | `preparar_borrado_entrega` | **Delete** your submission |
 | `preparar_mensaje` | Private message (`"yo"` = your personal notes, a conversation id or a name) |
 | `preparar_publicacion_foro` | Reply to a discussion or start a new one |

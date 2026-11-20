@@ -204,6 +204,21 @@ export class Moodle {
     });
   }
 
+  /** Archivos privados del usuario ("Mis archivos privados" en Moodle), recorriendo carpetas. */
+  async archivosPrivados(ruta = "/", profundidad = 0) {
+    const { userid } = await this.sitio();
+    const r = await this.llamar("core_files_get_files", {
+      contextid: -1, component: "user", filearea: "private", itemid: 0, filepath: ruta, filename: "", contextlevel: "user", instanceid: userid,
+    });
+    const salida = [];
+    for (const f of r.files ?? []) {
+      if (f.isdir) {
+        if (profundidad < 3 && f.filepath !== ruta) salida.push(...(await this.archivosPrivados(f.filepath, profundidad + 1)));
+      } else salida.push({ ...f, fileurl: f.url, ruta: `${f.filepath}${f.filename}` });
+    }
+    return salida;
+  }
+
   /** Secciones y módulos de un curso (con caché). */
   async contenidosCurso(courseid) {
     return this.llamarCache("core_course_get_contents", { courseid });
