@@ -49,6 +49,12 @@ Las fases van en orden de prioridad.
 - ✅ Modo remoto (HTTP) para usarlo desde claude.ai o el celular (v1.6) — ver [REMOTO.md](REMOTO.md).
 - ⏸ Exportar apuntes del curso a un vault de Obsidian (pospuesto).
 
+## Ideas futuras
+
+- ⏸ `crear_archivo`: que Claude genere el contenido (código, texto) y el servidor arme el archivo
+  (`.zip`, `.docx`, `.pdf` simple, texto), con enlace para revisarlo y entrega directa con
+  `preparar_entrega` (`generado`), sin descargar ni volver a subir. Pospuesto.
+
 ## ✅ Fase 6 — Modo restringido: cuestionarios (pruebas y demostración) (v1.8, beta)
 
 Abrir un cuestionario, ver sus preguntas y marcar respuestas desde Claude. **Existe solo para pruebas y
