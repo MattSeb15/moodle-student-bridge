@@ -154,6 +154,8 @@ npx moodle-student-bridge --http --nueva-clave   # generate MOODLE_REMOTO_CLAVE
 npm run remoto                                   # + a tunnel, or deploy the Dockerfile
 ```
 
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/MattSeb15/moodle-student-bridge)
+
 Connector URL: `https://your-domain/mcp/<MOODLE_REMOTO_CLAVE>`. Your Moodle token stays on your server.
 Files work through **temporary links in the chat**: downloads (single files or a ZIP) and an upload
 page for submissions from your phone. Read-only by default; in remote mode, write mode needs **both**

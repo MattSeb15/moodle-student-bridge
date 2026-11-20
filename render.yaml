@@ -1,0 +1,24 @@
+# Despliegue en Render (https://render.com) con un clic: botón "Deploy to Render" del README.
+# Render construye el Dockerfile y da HTTPS. La URL pública se detecta sola (RENDER_EXTERNAL_URL).
+# Los secretos (sync: false) los pegas tú en el panel de Render; nunca se guardan en el repo.
+services:
+  - type: web
+    name: moodle-student-bridge
+    runtime: docker
+    plan: free
+    healthCheckPath: /salud
+    autoDeploy: true
+    envVars:
+      - key: MOODLE_URL
+        sync: false
+      - key: MOODLE_TOKEN
+        sync: false
+      - key: MOODLE_REMOTO_CLAVE
+        sync: false
+      - key: MOODLE_TZ
+        value: America/Guayaquil
+      # Para permitir entregas, mensajes y asistencia desde claude.ai, pon ambas en 1 desde el panel.
+      - key: MOODLE_ESCRITURA
+        value: "0"
+      - key: MOODLE_REMOTO_ESCRITURA
+        value: "0"

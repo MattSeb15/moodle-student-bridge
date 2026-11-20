@@ -46,7 +46,21 @@ https://algo.trycloudflare.com/mcp/<MOODLE_REMOTO_CLAVE>
 Los túneles rápidos cambian de URL en cada arranque y solo funcionan con la PC encendida. Para algo
 fijo, usa un túnel con nombre de Cloudflare o la opción B.
 
-### Opción B — En la nube con Docker (siempre disponible)
+### Opción B — Render con un clic (recomendado)
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/MattSeb15/moodle-student-bridge)
+
+1. Crea una cuenta en [Render](https://render.com) (gratis) y pulsa el botón.
+2. Render lee `render.yaml`, construye el `Dockerfile` y te pide los secretos: `MOODLE_URL`,
+   `MOODLE_TOKEN` y `MOODLE_REMOTO_CLAVE`. Pégalos desde tu `.env`.
+3. Cuando termine, tu servidor queda en `https://<nombre>.onrender.com`. La URL pública se detecta sola
+   (no hace falta `MOODLE_REMOTO_URL_PUBLICA`) y solo se aceptan peticiones a ese dominio.
+4. Tu conector: `https://<nombre>.onrender.com/mcp/<MOODLE_REMOTO_CLAVE>`.
+
+> El plan gratuito de Render "duerme" el servicio tras ~15 minutos sin uso: la primera pregunta después
+> puede tardar unos 30–60 s mientras despierta. Los enlaces y subidas pendientes se pierden al dormir.
+
+### Opción C — Otra nube con Docker
 
 El repo incluye un `Dockerfile`. En cualquier servicio que ejecute contenedores (Render, Railway,
 Fly.io, un VPS…), configura estas variables **como secretos**:
@@ -135,7 +149,7 @@ app oficial de Moodle (Archivos privados) y pide *"entrega el archivo X de mis a
 | Variable | Uso |
 |---|---|
 | `MOODLE_REMOTO_CLAVE` | Clave secreta de la URL (≥ 32 caracteres) |
-| `MOODLE_REMOTO_URL_PUBLICA` | Dirección https de tu servidor, para crear los enlaces de descarga y subida |
+| `MOODLE_REMOTO_URL_PUBLICA` | Dirección https de tu servidor, para los enlaces de archivos (en Render, Railway y Fly se detecta sola) |
 | `PORT` / `MOODLE_REMOTO_PUERTO` | Puerto (por defecto 3000) |
 | `HOST` / `MOODLE_REMOTO_HOST` | Interfaz (por defecto `127.0.0.1`; en contenedores `0.0.0.0`) |
 | `MOODLE_REMOTO_HOSTS` | Dominios permitidos en la cabecera Host (anti DNS rebinding) |

@@ -60,7 +60,7 @@ const anonimo = new Anonimizador({
 });
 sitios.alCambiar.push(() => (anonimo.listoHasta = 0));
 
-const INFO_SERVIDOR = { name: "moodle-student-bridge", version: "1.7.0" };
+const INFO_SERVIDOR = { name: "moodle-student-bridge", version: "1.7.1" };
 const OPCIONES_SERVIDOR = {
     instructions:
       "Herramientas para el Moodle del estudiante. Las de lectura se pueden usar libremente. " +

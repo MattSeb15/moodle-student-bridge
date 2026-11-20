@@ -15,6 +15,20 @@ export const MAX_MEMORIA_SUBIDAS = 120 * 1048576; // 120 MB entre todas las subi
 
 export const nuevoId = () => randomBytes(18).toString("base64url");
 
+/**
+ * Dirección pública del servidor. MOODLE_REMOTO_URL_PUBLICA tiene prioridad; si no está, se detecta
+ * en plataformas conocidas (Render, Railway, Fly.io) para no tener que configurarla a mano.
+ */
+export function urlPublica(env = process.env) {
+  const candidata =
+    env.MOODLE_REMOTO_URL_PUBLICA ||
+    env.RENDER_EXTERNAL_URL ||
+    (env.RAILWAY_PUBLIC_DOMAIN && `https://${env.RAILWAY_PUBLIC_DOMAIN}`) ||
+    (env.FLY_APP_NAME && `https://${env.FLY_APP_NAME}.fly.dev`) ||
+    "";
+  return candidata.replace(/\/+$/, "");
+}
+
 export class Enlaces {
   constructor(ahora = () => Date.now()) {
     this.ahora = ahora;
@@ -22,7 +36,7 @@ export class Enlaces {
   }
 
   baseUrl() {
-    const b = (process.env.MOODLE_REMOTO_URL_PUBLICA ?? "").replace(/\/+$/, "");
+    const b = urlPublica();
     if (!/^https?:\/\/[^/]+/.test(b))
       throw new MoodleError("Falta MOODLE_REMOTO_URL_PUBLICA (la dirección https de tu servidor, p. ej. https://mi-moodle.onrender.com) para crear enlaces.", "config");
     return b;

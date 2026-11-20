@@ -40,3 +40,12 @@ test("sin URL pública no se crean enlaces", () => {
 test("Content-Disposition seguro con tildes y comillas", () => {
   assert.equal(disposicion('Física "final".pdf'), `attachment; filename="F_sica _final_.pdf"; filename*=UTF-8''F%C3%ADsica%20%22final%22.pdf`);
 });
+
+test("urlPublica: variable explícita primero, luego Render, Railway y Fly", async () => {
+  const { urlPublica } = await import("../src/enlaces.js");
+  assert.equal(urlPublica({ MOODLE_REMOTO_URL_PUBLICA: "https://propio.dev/", RENDER_EXTERNAL_URL: "https://x.onrender.com" }), "https://propio.dev");
+  assert.equal(urlPublica({ RENDER_EXTERNAL_URL: "https://msb.onrender.com" }), "https://msb.onrender.com");
+  assert.equal(urlPublica({ RAILWAY_PUBLIC_DOMAIN: "msb.up.railway.app" }), "https://msb.up.railway.app");
+  assert.equal(urlPublica({ FLY_APP_NAME: "msb" }), "https://msb.fly.dev");
+  assert.equal(urlPublica({}), "");
+});

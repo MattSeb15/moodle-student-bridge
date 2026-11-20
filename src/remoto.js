@@ -15,7 +15,7 @@ import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { extname } from "node:path";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { isInitializeRequest } from "@modelcontextprotocol/sdk/types.js";
-import { MAX_MEMORIA_SUBIDAS, disposicion, enlaces } from "./enlaces.js";
+import { MAX_MEMORIA_SUBIDAS, disposicion, enlaces, urlPublica } from "./enlaces.js";
 import { nombreSeguro } from "./estudio.js";
 
 const escHtml = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -202,7 +202,12 @@ export async function iniciarRemoto(crearServidor, { escritura = false, puerto, 
     temporal = true;
   }
 
-  const hostsPermitidos = (process.env.MOODLE_REMOTO_HOSTS ?? "").split(",").map((h) => h.trim().toLowerCase()).filter(Boolean);
+  // Anti DNS rebinding: hosts explícitos o, si no, el de la URL pública detectada (Render, Railway, Fly).
+  const publica = urlPublica();
+  const hostsPermitidos = (process.env.MOODLE_REMOTO_HOSTS || (publica && !process.env.MOODLE_REMOTO_URL_PUBLICA ? new URL(publica).hostname : ""))
+    .split(",")
+    .map((h) => h.trim().toLowerCase())
+    .filter(Boolean);
   const permitido = crearLimitador(Number(process.env.MOODLE_REMOTO_LIMITE ?? 120));
   const sesiones = new Map(); // id → { transporte, ultimo }
   const ruta = `/mcp/${clave}`;
@@ -261,9 +266,10 @@ export async function iniciarRemoto(crearServidor, { escritura = false, puerto, 
       `moodle-student-bridge · modo remoto escuchando en http://${host}:${real.port}`,
       `Modo: ${escritura ? "lectura + ESCRITURA (con confirmación)" : "solo lectura"}`,
       "",
-      "URL del conector (agrega delante tu dominio https, p. ej. el del túnel):",
+      publica ? "URL del conector:" : "URL del conector (agrega delante tu dominio https, p. ej. el del túnel):",
       // La clave solo se imprime si es temporal: en Docker o en la nube los registros pueden guardarse.
-      temporal ? `  https://<tu-dominio>${ruta}` : "  https://<tu-dominio>/mcp/<tu MOODLE_REMOTO_CLAVE>",
+      `  ${publica || "https://<tu-dominio>"}${temporal ? ruta : "/mcp/<tu MOODLE_REMOTO_CLAVE>"}`,
+      publica ? `Enlaces de archivos: ${publica}/d/… y ${publica}/subir/…` : "Para enlaces de archivos configura MOODLE_REMOTO_URL_PUBLICA.",
       "",
       temporal
         ? "⚠ Esta clave es TEMPORAL: cambia en cada arranque. Guarda una fija en MOODLE_REMOTO_CLAVE (npm run remoto -- --nueva-clave)."

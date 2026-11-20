@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.1 — 2026-11-20
+
+- Despliegue en Render con un clic (`render.yaml` + botón en el README).
+- La URL pública se detecta sola en Render, Railway y Fly.io (`MOODLE_REMOTO_URL_PUBLICA` sigue
+  teniendo prioridad), y se usa por defecto como host permitido contra DNS rebinding.
+
 ## 1.7.0 — 2026-11-20
 
 Archivos en modo remoto. / Files in remote mode.
