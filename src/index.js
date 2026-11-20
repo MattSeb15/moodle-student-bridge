@@ -9,16 +9,37 @@ import { extractText, getDocumentProxy } from "unpdf";
 import { Moodle, MoodleError, cargarEnv, esProfesor, fecha, faltan, hace, htmlATexto, nombreRol, normalizar, textoOffice } from "./moodle.js";
 import { formatearEvento, resumen } from "./resumen.js";
 import { analizarTarea, describirEntrega, registrarEscritura } from "./escritura.js";
+import { FUNCIONES_ESCRITURA, FUNCIONES_LECTURA, limpiarSecretos } from "./seguridad.js";
 
 cargarEnv();
 
 const MAX_TEXTO = 60_000;
 
+const MODO_ESCRITURA = ["1", "true"].includes(process.env.MOODLE_ESCRITURA ?? "");
+
 let _moodle;
-const moodle = () => (_moodle ??= new Moodle({ url: process.env.MOODLE_URL, token: process.env.MOODLE_TOKEN }));
+const moodle = () => (_moodle ??= new Moodle({ url: process.env.MOODLE_URL, token: process.env.MOODLE_TOKEN, escritura: MODO_ESCRITURA }));
+
+/** Explicación práctica para los errores más comunes de conexión. */
+export function ayudaError(e) {
+  const c = e?.codigo ?? "";
+  if (["invalidtoken", "invalidtokenexception"].includes(c))
+    return "El token no es válido o caducó. Genera uno nuevo con `npx moodle-student-bridge-token` y actualiza MOODLE_TOKEN.";
+  if (c === "accessexception")
+    return "Moodle rechazó el acceso: el token puede haber caducado o el servicio móvil ya no está habilitado para tu cuenta. Prueba `estado_conexion` y, si sigue, genera un token nuevo.";
+  if (/enablewsdescription|webservicesnotenabled|servicenotavailable/i.test(c + e?.message))
+    return "Tu Moodle tiene desactivados los servicios web o la app móvil. Sin eso este MCP no puede funcionar; solo el administrador puede activarlos.";
+  if (/sitemaintenance/i.test(c + e?.message)) return "Moodle está en mantenimiento. Inténtalo más tarde.";
+  if (c === "http" || /fetch failed|ENOTFOUND|ECONNREFUSED|ETIMEDOUT/i.test(e?.message ?? ""))
+    return "No se pudo conectar con Moodle. Revisa tu conexión a internet y que MOODLE_URL sea correcta.";
+  return null;
+}
+
+/** Quita el token de cualquier texto que se devuelva al cliente. */
+const limpiar = (t) => limpiarSecretos(t, [process.env.MOODLE_TOKEN]);
 
 const server = new McpServer(
-  { name: "moodle-student-bridge", version: "1.0.0" },
+  { name: "moodle-student-bridge", version: "1.1.0" },
   {
     instructions:
       "Herramientas para el Moodle del estudiante. Las de lectura se pueden usar libremente. " +
@@ -34,16 +55,17 @@ const texto = (t) => ({ content: [{ type: "text", text: t }] });
 /** Registra una herramienta y convierte cualquier error en un mensaje legible. */
 function herramienta(nombre, descripcion, esquema, fn) {
   server.registerTool(nombre, { description: descripcion, inputSchema: esquema }, async (args) => {
+    let salida;
     try {
       const r = await fn(args ?? {});
-      return typeof r === "string" ? texto(r) : r;
+      salida = typeof r === "string" ? texto(r) : r;
     } catch (e) {
-      const msg =
-        e instanceof MoodleError && ["invalidtoken", "accessexception"].includes(e.codigo)
-          ? `${e.message}\nEl token no es válido o expiró. Genera uno nuevo (npx moodle-student-bridge-token) y actualiza MOODLE_TOKEN.`
-          : e.message;
-      return { content: [{ type: "text", text: `Error: ${msg}` }], isError: true };
+      const ayuda = ayudaError(e);
+      salida = { content: [{ type: "text", text: `Error: ${e.message}${ayuda ? `\n${ayuda}` : ""}` }], isError: true };
     }
+    // Última barrera: ningún texto sale hacia el cliente con el token dentro.
+    for (const c of salida.content ?? []) if (c.type === "text") c.text = limpiar(c.text);
+    return salida;
   });
 }
 
@@ -468,7 +490,59 @@ herramienta(
   },
 );
 
+/** Qué funciones de Moodle necesita cada parte del MCP. */
+const FUNCIONALIDADES = [
+  ["Cursos y contenido", ["core_enrol_get_users_courses", "core_course_get_contents"]],
+  ["Entregas y fechas", ["core_calendar_get_action_events_by_timesort", "mod_assign_get_assignments", "mod_assign_get_submission_status"]],
+  ["Cuestionarios", ["mod_quiz_get_quizzes_by_courses", "mod_quiz_get_user_quiz_attempts", "mod_quiz_get_user_best_grade"]],
+  ["Calificaciones", ["gradereport_user_get_grade_items"]],
+  ["Foros y anuncios", ["mod_forum_get_forums_by_courses", "mod_forum_get_forum_discussions", "mod_forum_get_discussion_posts"]],
+  ["Notificaciones y mensajes", ["message_popup_get_popup_notifications", "core_message_get_conversations"]],
+  ["Participantes y grupos", ["core_enrol_get_enrolled_users", "core_group_get_course_user_groups", "core_group_get_groups_for_selector"]],
+  ["Escritura: entregas", ["mod_assign_save_submission", "mod_assign_submit_for_grading", "mod_assign_remove_submission", "core_files_get_unused_draft_itemid"]],
+  ["Escritura: mensajes", ["core_message_send_messages_to_conversation", "core_message_send_instant_messages"]],
+  ["Escritura: foros", ["mod_forum_add_discussion_post", "mod_forum_add_discussion", "mod_forum_update_discussion_post", "mod_forum_delete_post"]],
+];
+
+herramienta(
+  "estado_conexion",
+  "Diagnóstico: comprueba que el token funciona, la versión de Moodle, el modo activo (lectura/escritura) y qué funciones del MCP admite este Moodle. Úsala si algo falla.",
+  {},
+  async () => {
+    const m = moodle();
+    let s;
+    try {
+      s = await m.llamar("core_webservice_get_site_info");
+    } catch (e) {
+      return `❌ No se pudo conectar con ${m.url}.\n${e.message}\n${ayudaError(e) ?? ""}`.trim();
+    }
+    const disponibles = new Set((s.functions ?? []).map((f) => f.name));
+    const filas = FUNCIONALIDADES.map(([nombre, fns]) => {
+      const faltan = fns.filter((f) => !disponibles.has(f));
+      const esEscritura = nombre.startsWith("Escritura");
+      const estado = faltan.length === 0 ? "✅" : faltan.length === fns.length ? "❌" : "⚠";
+      const nota = esEscritura && !MODO_ESCRITURA ? " (modo escritura desactivado)" : "";
+      return `${estado} ${nombre}${nota}${faltan.length ? ` · faltan: ${faltan.join(", ")}` : ""}`;
+    });
+    const usadas = [...FUNCIONES_LECTURA, ...(MODO_ESCRITURA ? FUNCIONES_ESCRITURA : [])];
+    return [
+      "# Estado de la conexión",
+      `✅ Token válido · usuario: ${s.fullname}`,
+      `Sitio: ${s.sitename} · ${s.siteurl}`,
+      `Moodle ${s.release}`,
+      `Modo: ${MODO_ESCRITURA ? "lectura + ESCRITURA (con confirmación)" : "solo lectura"}`,
+      `Subida de archivos: ${s.uploadfiles ? `permitida (máx. ${Math.round((s.usermaxuploadfilesize ?? 0) / 1048576)} MB por archivo)` : "no permitida"}`,
+      `Funciones del sitio disponibles para tu token: ${disponibles.size} · el MCP usa ${usadas.filter((f) => disponibles.has(f)).length}/${usadas.length}`,
+      "",
+      "## Qué funciona en este Moodle",
+      ...filas,
+      "",
+      "Nota: Moodle no informa cuándo caduca el token; si caduca, las herramientas avisarán con instrucciones para renovarlo.",
+    ].join("\n");
+  },
+);
+
 // Herramientas que modifican Moodle: solo si el usuario las activa explícitamente.
-if (["1", "true"].includes(process.env.MOODLE_ESCRITURA ?? "")) registrarEscritura({ herramienta, moodle, resolverTarea, resolverCurso });
+if (MODO_ESCRITURA) registrarEscritura({ herramienta, moodle, resolverTarea, resolverCurso });
 
 await server.connect(new StdioServerTransport());

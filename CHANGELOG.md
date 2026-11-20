@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.1.0 — 2026-11-20
+
+Seguridad. / Security hardening.
+
+- Las entregas rechazan archivos sensibles: carpetas ocultas (`.ssh`, `.config`, `.git`…), `.env`,
+  claves y certificados, credenciales, perfiles de navegador, `AppData` y los datos del propio MCP.
+  Se resuelven enlaces simbólicos y no se revela si un archivo protegido existe.
+- Lista cerrada de funciones de Moodle por modo: en solo lectura ninguna función de escritura puede
+  enviarse, ni siquiera por error; nunca se llaman funciones `view_*`.
+- El token se oculta en todas las salidas, errores y registros (también `wstoken=` y enlaces
+  `moodlemobile://`).
+- Nueva herramienta `estado_conexion` (diagnóstico) y mensajes de error con instrucciones.
+- `docs/ROADMAP.md` con las próximas fases.
+
 ## 1.0.0 — 2026-11-20
 
 Primera versión estable. / First stable release.

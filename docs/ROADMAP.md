@@ -1,0 +1,64 @@
+# Roadmap
+
+Plan surgido de comparar el proyecto con otros servidores MCP de Moodle de código abierto.
+Las fases van en orden de prioridad.
+
+## ✅ Fase 1 — Seguridad (v1.1)
+
+- Bloqueo de archivos sensibles en las entregas: carpetas ocultas (`.ssh`, `.config`, `.git`…), `.env`,
+  claves (`id_rsa`, `.pem`, `.key`, `.kdbx`…), credenciales, perfiles de navegador, datos del MCP y
+  `AppData`. Se resuelven los enlaces simbólicos antes de comprobar.
+- Lista cerrada de funciones de Moodle permitidas por modo. En solo lectura es imposible llamar a una
+  función que escriba, y nunca se llaman funciones `view_*` (marcan actividades como vistas).
+- Limpieza del token en todas las salidas, errores y registros.
+- `estado_conexion`: diagnóstico del token, la versión, el modo y qué funciones admite el Moodle.
+- Mensajes de error con instrucciones (token caducado, servicios web desactivados, sin conexión…).
+
+## Fase 2 — Estudiar mejor
+
+- `revisar_intento`: revisión de un cuestionario **ya terminado** (qué fallaste y por qué).
+- `ver_actividad`: libros por capítulos, páginas, carpetas, etiquetas y enlaces.
+- `novedades`: materiales nuevos, cambios y notas desde una fecha.
+- `descargar_materiales`: todos los archivos de un curso o sección a `Descargas/<curso>/`, sin duplicar.
+- Lectura de Excel (`.xlsx`).
+- `buscar`: un tema en los materiales y foros de un curso.
+
+## Fase 3 — Organización
+
+- `calendario`: todos los eventos (también exámenes y clases), con exportación `.ics`.
+- `resumen_notas`: el total de todas las materias en una llamada.
+- `trabajos_atrasados`: lo vencido del semestre, separado en "aún se puede entregar" y "perdido".
+- `ver_conversacion`: una conversación completa.
+
+## Fase 4 — Experiencia
+
+- Prompts MCP: `/semana`, `/preparar-examen`, `/revisar-tarea`, `/ponme-al-dia`.
+- Modo anónimo opcional: los compañeros aparecen como alias.
+- Varios sitios Moodle a la vez.
+
+## Fase 5 — Grandes y opcionales
+
+- Modo remoto (HTTP) para usarlo desde claude.ai o el celular.
+- Exportar apuntes del curso a un vault de Obsidian.
+
+## Fase 6 — Modo restringido: cuestionarios (pruebas y demostración)
+
+Abrir un cuestionario, ver sus preguntas y marcar respuestas desde Claude. **Existe solo para pruebas y
+para demostrar lo que el MCP es capaz de hacer.**
+
+Diseño:
+
+- **Desactivado por defecto.** Se activa con su propia variable, `MOODLE_MODO_RESTRINGIDO=1`, que
+  además exige el modo escritura y una variable de aceptación explícita:
+  `MOODLE_ACEPTO_RESPONSABILIDAD=si`.
+- **Aviso de responsabilidad** visible al activarlo, en `estado_conexion` y en cada vista previa:
+  > ⚠ Usar herramientas de IA en evaluaciones puede violar el reglamento de tu institución y tener
+  > consecuencias académicas graves. Este modo existe solo para pruebas y demostraciones. Su uso es
+  > responsabilidad total y exclusiva del estudiante; los autores no se hacen responsables.
+- **La IA no resuelve.** Solo muestra las preguntas y marca exactamente la respuesta que diga el
+  estudiante. Las instrucciones del servidor le prohíben sugerir, elegir o razonar respuestas.
+- **Confirmación en dos pasos** para iniciar un intento (consume intentos, arranca el temporizador) y
+  para enviarlo (definitivo, con aviso de preguntas sin responder).
+- Comprobaciones: intentos restantes, tiempo límite, contraseña o red restringida (no se esquivan),
+  "navegador seguro" (si el cuestionario lo exige, no se permite).
+- Todo queda en el historial.

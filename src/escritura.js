@@ -8,7 +8,8 @@
 // - Cada acción ejecutada queda en un historial local (sin el token).
 
 import { randomInt } from "node:crypto";
-import { appendFile, mkdir, readFile, stat } from "node:fs/promises";
+import { appendFile, mkdir, readFile, realpath, stat } from "node:fs/promises";
+import { motivoArchivoBloqueado } from "./seguridad.js";
 import { homedir } from "node:os";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { z } from "zod";
@@ -220,18 +221,29 @@ export function describirEntrega(a) {
 
 // ------------------------------------------------------------------ validación de una entrega nueva
 
-async function leerArchivosLocales(rutas) {
+/**
+ * Valida las rutas locales que se van a subir. Resuelve enlaces simbólicos y rechaza archivos
+ * sensibles (claves, .env, carpetas ocultas, datos del MCP o de aplicaciones): así, ni una
+ * instrucción maliciosa escondida en un documento puede hacer que se "entregue" un secreto.
+ */
+export async function leerArchivosLocales(rutas) {
   const salida = [];
   for (const r of rutas) {
     const ruta = resolve(r);
-    let info;
+    // Primero la ruta pedida: así ni siquiera se revela si un archivo protegido existe.
+    const previo = motivoArchivoBloqueado(ruta);
+    if (previo) throw new MoodleError(`⛔ No se puede subir ${basename(ruta)} por seguridad: ${previo}`, "archivo_bloqueado");
+    let real, info;
     try {
-      info = await stat(ruta);
+      real = await realpath(ruta);
+      info = await stat(real);
     } catch {
       throw new MoodleError(`No existe el archivo: ${ruta}`);
     }
     if (!info.isFile()) throw new MoodleError(`No es un archivo: ${ruta}`);
-    salida.push({ ruta, nombre: basename(ruta), tamano: info.size });
+    const motivo = motivoArchivoBloqueado(real);
+    if (motivo) throw new MoodleError(`⛔ No se puede subir ${basename(ruta)} por seguridad: ${motivo}`, "archivo_bloqueado");
+    salida.push({ ruta: real, nombre: basename(ruta), tamano: info.size });
   }
   return salida;
 }

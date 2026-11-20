@@ -8,6 +8,7 @@ import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { strFromU8, unzipSync } from "fflate";
+import { limpiarSecretos, motivoFuncionNoPermitida } from "./seguridad.js";
 
 const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -42,7 +43,8 @@ export function aplanar(obj, prefijo = "", salida = new URLSearchParams()) {
 }
 
 export class Moodle {
-  constructor({ url, token }) {
+  /** @param escritura  si es false, cualquier función que modifique Moodle se rechaza antes de enviarse. */
+  constructor({ url, token, escritura = false }) {
     if (!url || !token) {
       throw new MoodleError(
         "Faltan MOODLE_URL y/o MOODLE_TOKEN. Configúralos en el .env o en las variables de entorno del MCP.",
@@ -51,11 +53,14 @@ export class Moodle {
     }
     this.url = url.replace(/\/+$/, "");
     this.token = token;
+    this.escritura = !!escritura;
     this._sitio = null;
     this._cache = new Map();
   }
 
   async llamar(funcion, params = {}) {
+    const motivo = motivoFuncionNoPermitida(funcion, { escritura: this.escritura });
+    if (motivo) throw new MoodleError(`Bloqueado por seguridad: ${motivo}`, "no_permitida");
     const cuerpo = aplanar({ ...params, wstoken: this.token, wsfunction: funcion, moodlewsrestformat: "json" });
     const res = await fetch(`${this.url}/webservice/rest/server.php`, {
       method: "POST",
@@ -65,7 +70,7 @@ export class Moodle {
     if (!res.ok) throw new MoodleError(`HTTP ${res.status} al llamar ${funcion}`, "http");
     const datos = await res.json();
     if (datos && typeof datos === "object" && "exception" in datos) {
-      throw new MoodleError(`${funcion}: ${datos.message} (${datos.errorcode})`, datos.errorcode);
+      throw new MoodleError(limpiarSecretos(`${funcion}: ${datos.message} (${datos.errorcode})`, [this.token]), datos.errorcode);
     }
     return datos;
   }
@@ -203,6 +208,7 @@ export class Moodle {
    * Devuelve el itemid del borrador, que luego se adjunta a una entrega o publicación.
    */
   async subirBorrador(archivos, itemid = 0) {
+    if (!this.escritura) throw new MoodleError("Bloqueado por seguridad: subir archivos requiere el modo escritura.", "no_permitida");
     for (const { nombre, datos } of archivos) {
       const form = new FormData();
       form.append("token", this.token);

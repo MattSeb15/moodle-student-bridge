@@ -16,6 +16,7 @@
 
 import { Moodle, cargarEnv, faltan, fecha } from "./moodle.js";
 import { nombreEvento, pendiente } from "./resumen.js";
+import { limpiarSecretos } from "./seguridad.js";
 
 /**
  * Qué avisos tocan en esta ejecución. Función pura (sin red) para poder probarla.
@@ -125,7 +126,7 @@ async function main() {
 
 if (process.argv[1] && import.meta.url.endsWith(process.argv[1].replace(/\\/g, "/").split("/").pop())) {
   main().catch((e) => {
-    console.error(`Error: ${e.message}`);
+    console.error(limpiarSecretos(`Error: ${e.message}`, [process.env.MOODLE_TOKEN, process.env.NTFY_TOKEN, process.env.NTFY_TOPIC]));
     process.exit(1);
   });
 }

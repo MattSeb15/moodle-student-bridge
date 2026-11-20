@@ -32,6 +32,7 @@ con su propia cuenta. Funciona con cualquier Moodle que tenga la app móvil habi
 | `participantes` | Profesores y compañeros del curso con rol y último acceso; filtra por tu grupo, nombre o rol |
 | `mis_grupos` | Tus grupos en cada curso con sus integrantes (Moodle no muestra a estudiantes los integrantes de grupos ajenos) |
 | `quien_soy` | Comprueba con qué cuenta estás conectado |
+| `estado_conexion` | Diagnóstico: token, versión, modo y qué funciones admite tu Moodle |
 
 Cursos y tareas se pueden indicar por id o por parte del nombre (`"fisica"`, `"segundo parcial"`).
 
@@ -176,6 +177,10 @@ Las variables de entorno tienen prioridad sobre el `.env`.
   Si tu Moodle no muestra esa página, **cambia tu contraseña** dejando marcada la casilla "Cerrar
   sesión en todas las aplicaciones web", o pide a soporte que revoquen tus tokens.
 - `leer_archivo` solo descarga archivos del Moodle configurado.
+- Las entregas rechazan archivos sensibles (carpetas ocultas, `.env`, claves, credenciales, perfiles
+  de navegador, datos de aplicaciones y del propio MCP), aunque un documento malicioso engañe a Claude.
+- Lista cerrada de funciones de Moodle: en solo lectura no se puede enviar ninguna de escritura.
+- El token se oculta en todas las salidas, errores y registros.
 
 ## Desarrollo
 

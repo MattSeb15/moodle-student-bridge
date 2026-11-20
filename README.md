@@ -50,6 +50,7 @@ The tool names are in Spanish, but Claude understands requests in any language.
 | `participantes` | Teachers and classmates with role and last access; filter by your group, name or role |
 | `mis_grupos` | Your groups in each course and their members |
 | `quien_soy` | Shows which account is connected |
+| `estado_conexion` | Diagnostics: token, Moodle version, mode and which features your Moodle supports |
 
 Courses and assignments can be referenced by id or by part of their name (`"physics"`, `"guide 6"`).
 
@@ -188,6 +189,10 @@ Environment variables take precedence over `.env`.
   doesn't show that page, **change your password** with "Log out of all web apps" checked, or ask
   support to revoke your tokens.
 - `leer_archivo` only downloads files from the configured Moodle site.
+- Submissions refuse sensitive local files (hidden folders, `.env`, keys, credentials, browser
+  profiles, app data, the MCP's own files), even if Claude is tricked by a malicious document.
+- A closed allowlist of Moodle functions: in read-only mode no write function can be sent at all.
+- The token is scrubbed from every tool output, error and log.
 - See [SECURITY.md](SECURITY.md).
 
 ## Development

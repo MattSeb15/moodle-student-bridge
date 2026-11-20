@@ -10,7 +10,8 @@ import { Confirmaciones, analizarTarea, ejecutar, tiposPermitidos, validarConten
 const AHORA = Math.floor(Date.now() / 1000);
 const dir = await mkdtemp(join(tmpdir(), "msb-test-"));
 process.env.MOODLE_HISTORIAL = join(dir, "historial.jsonl");
-const zip = join(dir, "tarea.zip");
+const dirArchivos = await mkdtemp(join(tmpdir(), "msb-archivos-"));
+const zip = join(dirArchivos, "tarea.zip");
 await writeFile(zip, Buffer.alloc(2048, 1));
 
 // ---------------- Moodle simulado
@@ -71,7 +72,7 @@ beforeEach(() => {
   };
 });
 
-const m = () => new Moodle({ url: "https://m.test", token: "t" });
+const m = () => new Moodle({ url: "https://m.test", token: "t", escritura: true });
 const resolverTarea = async () => escenario.tarea;
 const nombres = () => llamadas.map((l) => l.fn).filter((f) => !/site_info|get_users_courses|get_assignments|get_submission_status/.test(f));
 
