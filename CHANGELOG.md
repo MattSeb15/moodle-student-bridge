@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.2.0 — 2026-11-20
+
+Estudiar mejor. / Study tools.
+
+- `revisar_intento`: revisión de cuestionarios **terminados** (respuesta marcada, puntaje y la
+  retroalimentación que el profesor permita; avisa qué oculta). Nunca abre ni modifica intentos.
+- `ver_actividad`: páginas, libros (todos o un capítulo), carpetas, enlaces, etiquetas y archivos.
+- `novedades`: cambios desde hace N horas, agrupados por curso, más notificaciones nuevas.
+- `descargar_materiales`: baja los archivos de un curso o sección a
+  `Descargas/moodle-student-bridge/<curso>/<sección>/`, sin repetir; nombres saneados y límites de tamaño.
+- `buscar`: en secciones, actividades, archivos y foros; con `en_archivos` también dentro de
+  PDF/Word/PowerPoint/Excel. Prioriza la frase exacta e ignora tildes.
+- `leer_archivo` lee Excel (`.xlsx`).
+- Seguridad: el token solo se envía a `pluginfile.php` del propio Moodle (nunca a enlaces externos).
+
 ## 1.1.0 — 2026-11-20
 
 Seguridad. / Security hardening.

@@ -42,11 +42,16 @@ The tool names are in Spanish, but Claude understands requests in any language.
 | `ver_tarea` | Brief, rubrics, attachments, submission status, rules and feedback |
 | `cuestionarios` | Quiz open/close dates, time limit, attempts used and best grade |
 | `ver_curso` | Course sections, resources, files and links |
-| `leer_archivo` | Extracts text from PDF, Word (.docx), PowerPoint (.pptx) and HTML; returns images |
+| `leer_archivo` | Extracts text from PDF, Word (.docx), PowerPoint (.pptx), Excel (.xlsx) and HTML; returns images |
 | `anuncios` / `ver_discusion` | Teacher announcements and forum discussions |
 | `notificaciones` | The notification bell: new grades, feedback, changes (never marks them as read) |
 | `mensajes` | Messaging conversations |
 | `calificaciones` | Your gradebook for a course |
+| `revisar_intento` | Review a finished quiz attempt: your answers, marks and the feedback the teacher allows |
+| `ver_actividad` | Read an activity: pages, books (by chapter), folders, links, labels, files |
+| `novedades` | What changed since N hours ago: new/updated materials, assignments, grades, forums |
+| `descargar_materiales` | Download a course's (or section's) files to Downloads, skipping what you already have |
+| `buscar` | Search a course's sections, activities, files and forums; optionally inside PDFs/Office files |
 | `participantes` | Teachers and classmates with role and last access; filter by your group, name or role |
 | `mis_grupos` | Your groups in each course and their members |
 | `quien_soy` | Shows which account is connected |

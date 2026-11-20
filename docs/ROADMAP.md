@@ -14,7 +14,7 @@ Las fases van en orden de prioridad.
 - `estado_conexion`: diagnóstico del token, la versión, el modo y qué funciones admite el Moodle.
 - Mensajes de error con instrucciones (token caducado, servicios web desactivados, sin conexión…).
 
-## Fase 2 — Estudiar mejor
+## ✅ Fase 2 — Estudiar mejor (v1.2)
 
 - `revisar_intento`: revisión de un cuestionario **ya terminado** (qué fallaste y por qué).
 - `ver_actividad`: libros por capítulos, páginas, carpetas, etiquetas y enlaces.

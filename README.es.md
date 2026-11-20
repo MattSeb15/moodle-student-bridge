@@ -24,11 +24,16 @@ con su propia cuenta. Funciona con cualquier Moodle que tenga la app móvil habi
 | `ver_tarea` | Enunciado, rúbricas, adjuntos, estado de tu entrega y retroalimentación |
 | `cuestionarios` | Cuándo abren/cierran, tiempo límite, intentos usados y mejor nota |
 | `ver_curso` | Secciones, recursos, archivos y enlaces de un curso |
-| `leer_archivo` | Extrae el texto de PDF, Word (.docx), PowerPoint (.pptx) y HTML; devuelve imágenes |
+| `leer_archivo` | Extrae el texto de PDF, Word (.docx), PowerPoint (.pptx), Excel (.xlsx) y HTML; devuelve imágenes |
 | `anuncios` / `ver_discusion` | Avisos de profesores y foros |
 | `notificaciones` | La campana: notas publicadas, retroalimentación, cambios (no las marca como leídas) |
 | `mensajes` | Conversaciones de mensajería |
 | `calificaciones` | Tu libro de calificaciones por curso |
+| `revisar_intento` | Revisa un intento **terminado** de un cuestionario: tus respuestas, puntaje y la retroalimentación que el profe permita |
+| `ver_actividad` | Lee una actividad: páginas, libros (por capítulo), carpetas, enlaces, etiquetas y archivos |
+| `novedades` | Qué cambió en las últimas N horas: materiales nuevos o actualizados, tareas, notas, foros |
+| `descargar_materiales` | Descarga los archivos de un curso o sección a Descargas, sin repetir lo que ya tienes |
+| `buscar` | Busca un tema en secciones, actividades, archivos y foros; opcionalmente dentro de los PDF y documentos |
 | `participantes` | Profesores y compañeros del curso con rol y último acceso; filtra por tu grupo, nombre o rol |
 | `mis_grupos` | Tus grupos en cada curso con sus integrantes (Moodle no muestra a estudiantes los integrantes de grupos ajenos) |
 | `quien_soy` | Comprueba con qué cuenta estás conectado |

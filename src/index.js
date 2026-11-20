@@ -10,6 +10,7 @@ import { Moodle, MoodleError, cargarEnv, esProfesor, fecha, faltan, hace, htmlAT
 import { formatearEvento, resumen } from "./resumen.js";
 import { analizarTarea, describirEntrega, registrarEscritura } from "./escritura.js";
 import { FUNCIONES_ESCRITURA, FUNCIONES_LECTURA, limpiarSecretos } from "./seguridad.js";
+import { registrarEstudio } from "./estudio.js";
 
 cargarEnv();
 
@@ -39,7 +40,7 @@ export function ayudaError(e) {
 const limpiar = (t) => limpiarSecretos(t, [process.env.MOODLE_TOKEN]);
 
 const server = new McpServer(
-  { name: "moodle-student-bridge", version: "1.1.0" },
+  { name: "moodle-student-bridge", version: "1.2.0" },
   {
     instructions:
       "Herramientas para el Moodle del estudiante. Las de lectura se pueden usar libremente. " +
@@ -329,7 +330,7 @@ herramienta(
   },
   async ({ curso, seccion }) => {
     const c = await resolverCurso(curso);
-    const secciones = await moodle().llamarCache("core_course_get_contents", { courseid: c.id });
+    const secciones = await moodle().contenidosCurso(c.id);
     const q = seccion ? normalizar(seccion) : null;
     const salida = [`# ${c.fullname}`];
     for (const s of secciones) {
@@ -354,7 +355,7 @@ herramienta(
 
 herramienta(
   "leer_archivo",
-  "Descarga un archivo de Moodle (URL de pluginfile que aparece en ver_tarea, ver_curso o ver_discusion). Extrae el texto de PDF, Word (.docx), PowerPoint (.pptx), páginas HTML y texto; devuelve imágenes; otros formatos se guardan en disco.",
+  "Descarga un archivo de Moodle (URL de pluginfile que aparece en ver_tarea, ver_curso o ver_discusion). Extrae el texto de PDF, Word (.docx), PowerPoint (.pptx), Excel (.xlsx), páginas HTML y texto; devuelve imágenes; otros formatos se guardan en disco.",
   { url: z.string().url().describe("fileurl del archivo en Moodle") },
   async ({ url }) => {
     const m = moodle();
@@ -496,6 +497,8 @@ const FUNCIONALIDADES = [
   ["Entregas y fechas", ["core_calendar_get_action_events_by_timesort", "mod_assign_get_assignments", "mod_assign_get_submission_status"]],
   ["Cuestionarios", ["mod_quiz_get_quizzes_by_courses", "mod_quiz_get_user_quiz_attempts", "mod_quiz_get_user_best_grade"]],
   ["Calificaciones", ["gradereport_user_get_grade_items"]],
+  ["Revisión de cuestionarios", ["mod_quiz_get_attempt_review", "mod_quiz_get_combined_review_options"]],
+  ["Novedades", ["core_course_get_updates_since"]],
   ["Foros y anuncios", ["mod_forum_get_forums_by_courses", "mod_forum_get_forum_discussions", "mod_forum_get_discussion_posts"]],
   ["Notificaciones y mensajes", ["message_popup_get_popup_notifications", "core_message_get_conversations"]],
   ["Participantes y grupos", ["core_enrol_get_enrolled_users", "core_group_get_course_user_groups", "core_group_get_groups_for_selector"]],
@@ -541,6 +544,9 @@ herramienta(
     ].join("\n");
   },
 );
+
+// Fase 2: estudiar (solo lectura).
+registrarEstudio({ herramienta, moodle, resolverCurso });
 
 // Herramientas que modifican Moodle: solo si el usuario las activa explícitamente.
 if (MODO_ESCRITURA) registrarEscritura({ herramienta, moodle, resolverTarea, resolverCurso });

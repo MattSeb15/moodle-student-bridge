@@ -33,6 +33,10 @@ export const FUNCIONES_LECTURA = new Set([
   "core_message_message_search_users",
   "core_group_get_course_user_groups",
   "core_group_get_groups_for_selector",
+  // Fase 2
+  "mod_quiz_get_attempt_review", // solo intentos ya terminados (se comprueba antes)
+  "mod_quiz_get_combined_review_options",
+  "core_course_get_updates_since",
 ]);
 
 /** Funciones que modifican Moodle: solo con el modo escritura activado. */

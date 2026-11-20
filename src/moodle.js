@@ -188,8 +188,16 @@ export class Moodle {
   /** URL de archivo con token (pluginfile → webservice/pluginfile). */
   urlArchivo(fileurl) {
     const u = new URL(fileurl.replace("/pluginfile.php", "/webservice/pluginfile.php").replace("/webservice/webservice/", "/webservice/"));
+    // El token solo viaja a este Moodle: nunca a un enlace externo (módulos URL, enlaces en textos…).
+    if (u.origin !== new URL(this.url).origin || !u.pathname.includes("/pluginfile.php"))
+      throw new MoodleError("Bloqueado por seguridad: solo se descargan archivos del propio Moodle.", "no_permitida");
     u.searchParams.set("token", this.token);
     return u;
+  }
+
+  /** Secciones y módulos de un curso (con caché). */
+  async contenidosCurso(courseid) {
+    return this.llamarCache("core_course_get_contents", { courseid });
   }
 
   /** Descarga un archivo de Moodle a memoria (sin guardarlo en disco). */
@@ -355,7 +363,42 @@ export function textoOffice(datos, nombre = "") {
       .join("\n\n");
     return { tipo: "pptx", texto };
   }
-  return /\.(docx|pptx)$/i.test(nombre) ? { tipo: "office", texto: "" } : null;
+  if (zip["xl/workbook.xml"]) return { tipo: "xlsx", texto: textoXlsx(zip) };
+  return /\.(docx|pptx|xlsx)$/i.test(nombre) ? { tipo: "office", texto: "" } : null;
+}
+
+const entidadesXml = (s) =>
+  s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n)).replace(/&amp;/g, "&");
+
+/** Excel → texto: una tabla por hoja, celdas separadas por " | ". */
+function textoXlsx(zip, maxFilas = 500) {
+  const leer = (r) => (zip[r] ? strFromU8(zip[r]) : "");
+  const compartidas = [...leer("xl/sharedStrings.xml").matchAll(/<si>([\s\S]*?)<\/si>/g)].map((m) =>
+    entidadesXml([...m[1].matchAll(/<t[^>]*>([^<]*)<\/t>/g)].map((t) => t[1]).join("")),
+  );
+  const nombres = [...leer("xl/workbook.xml").matchAll(/<sheet [^>]*name="([^"]*)"/g)].map((m) => entidadesXml(m[1]));
+  const hojas = Object.keys(zip)
+    .map((r) => r.match(/^xl\/worksheets\/sheet(\d+)\.xml$/))
+    .filter(Boolean)
+    .sort((a, b) => a[1] - b[1]);
+  const col = (ref) => [...ref.replace(/\d+/g, "")].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1;
+  return hojas
+    .map(([ruta, n], i) => {
+      const filas = [...leer(ruta).matchAll(/<row[^>]*>([\s\S]*?)<\/row>/g)].slice(0, maxFilas).map((fila) => {
+        const celdas = [];
+        for (const c of fila[1].matchAll(/<c ([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
+          const ref = c[1].match(/r="([A-Z]+\d+)"/)?.[1];
+          const tipo = c[1].match(/t="([^"]+)"/)?.[1];
+          const v = c[2]?.match(/<v>([^<]*)<\/v>/)?.[1];
+          const inline = c[2]?.match(/<t[^>]*>([^<]*)<\/t>/)?.[1];
+          const valor = tipo === "s" ? compartidas[Number(v)] ?? "" : tipo === "inlineStr" ? entidadesXml(inline ?? "") : entidadesXml(v ?? "");
+          celdas[ref ? col(ref) : celdas.length] = valor;
+        }
+        return Array.from(celdas, (x) => x ?? "").join(" | ").replace(/( \| )+$/, "");
+      });
+      return `--- Hoja ${nombres[i] ?? n} ---\n${filas.filter((f) => f.trim()).join("\n")}`;
+    })
+    .join("\n\n");
 }
 
 export function normalizar(s = "") {

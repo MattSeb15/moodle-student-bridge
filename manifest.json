@@ -2,7 +2,7 @@
   "manifest_version": "0.2",
   "name": "moodle-student-bridge",
   "display_name": "Moodle Student Bridge",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Connect Claude to your Moodle as a student: deadlines, assignments, quizzes, files, announcements and grades.",
   "long_description": "Uses your own Moodle mobile-app token (service moodle_mobile_app), so it works without an admin-issued API token. Read-only by default. Optional write mode (submit/edit/delete assignment submissions, messages, forum posts) always works in two steps: a preview with every check and warning, then an explicit confirmation code.",
   "author": {
@@ -113,6 +113,26 @@
     {
       "name": "calificaciones",
       "description": "Course gradebook"
+    },
+    {
+      "name": "revisar_intento",
+      "description": "Review a finished quiz attempt: your answers, marks and the feedback the teacher allows"
+    },
+    {
+      "name": "ver_actividad",
+      "description": "Read an activity: pages, books (by chapter), folders, links, labels, files"
+    },
+    {
+      "name": "novedades",
+      "description": "What changed since N hours ago: new/updated materials, assignments, grades, forums"
+    },
+    {
+      "name": "descargar_materiales",
+      "description": "Download a course's (or section's) files to Downloads, skipping what you already have"
+    },
+    {
+      "name": "buscar",
+      "description": "Search a course's sections, activities, files and forums; optionally inside PDFs/Office files"
     },
     {
       "name": "participantes",

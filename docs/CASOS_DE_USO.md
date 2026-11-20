@@ -50,6 +50,13 @@ Claude usa `resumen_semanal` y te responde algo así:
 Claude cruza fechas (`proximos_vencimientos`), el peso de cada tarea (`ver_tarea`, `calificaciones`)
 y tus horas libres, y te arma un horario bloque por bloque.
 
+### ¿Qué hay de nuevo?
+
+> **Tú:** ¿Qué cambió en mis cursos desde ayer?
+
+`novedades` lista los materiales nuevos o actualizados, las tareas modificadas, las notas publicadas
+y los foros con mensajes nuevos, agrupados por curso.
+
 ### Lo urgente de hoy
 
 > **Tú:** ¿Hay algo que venza en las próximas 24 horas?
@@ -113,6 +120,27 @@ Claude recorre `ver_curso` (secciones, recursos y archivos) y lee lo que haga fa
 > al final.
 
 > **Tú:** Explícame la ley de mallas como si no supiera nada y luego dame un ejercicio resuelto paso a paso.
+
+### Aprender de tus errores
+
+> **Tú:** ¿Qué fallé en el último cuestionario de Lógica? Explícame cada pregunta que tuve mal.
+
+`revisar_intento` muestra cada pregunta con **tu respuesta marcada** y el puntaje. Si el profesor
+oculta las respuestas correctas, Claude te lo dice y te explica el tema igualmente.
+
+### Leer y bajar los materiales
+
+> **Tú:** Lee el libro "Electrostática" del curso, capítulo 3.
+
+> **Tú:** Descárgame todos los PDF del segundo parcial de Física.
+> (Quedan en `Descargas/moodle-student-bridge/<curso>/<sección>/`; si los vuelves a pedir, solo baja lo nuevo.)
+
+### ¿Dónde está ese tema?
+
+> **Tú:** ¿En qué archivo de Física explican la ley de Ohm? Busca también dentro de los PDF.
+
+`buscar` encuentra el tema en los nombres, en los foros y, con `en_archivos`, **dentro de los
+documentos**, y te muestra el fragmento.
 
 ### Glosario y fórmulas
 
