@@ -38,7 +38,7 @@ Las fases van en orden de prioridad.
 - Recordatorio ntfy antes de cada clase con asistencia.
 - Usa las pantallas móviles del plugin (`tool_mobile_get_content`), restringidas a `mod_attendance`.
 
-## Fase 4 — Experiencia
+## ✅ Fase 4 — Experiencia (v1.5)
 
 - Prompts MCP: `/semana`, `/preparar-examen`, `/revisar-tarea`, `/ponme-al-dia`.
 - Modo anónimo opcional: los compañeros aparecen como alias.

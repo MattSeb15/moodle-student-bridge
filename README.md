@@ -64,6 +64,41 @@ The tool names are in Spanish, but Claude understands requests in any language.
 
 Courses and assignments can be referenced by id or by part of their name (`"physics"`, `"guide 6"`).
 
+## Quick commands
+
+Prompts that combine several tools. In Claude they show up as shortcuts:
+
+| Command | What it does |
+|---|---|
+| `/semana` | Week plan: deadlines, quizzes, classes, attendance alerts and priorities |
+| `/como-voy` | Grades, attendance and overdue work per course, with what to fix first |
+| `/ponme-al-dia` | What changed in the last N hours (default 72) |
+| `/preparar-examen` | Study guide, your weak spots from past attempts and a practice quiz |
+| `/revisar-tarea` | Checks your work against the brief and rubric before submitting (never submits) |
+
+## Multiple Moodle sites
+
+Add more sites to `.env` with a suffix (or run `npm run token -- --perfil institute`):
+
+```
+MOODLE_URL=https://moodle.university.edu
+MOODLE_TOKEN=...
+MOODLE_NOMBRE=university          # optional (default "principal")
+MOODLE_URL_INST=https://moodle.institute.edu
+MOODLE_TOKEN_INST=...
+MOODLE_NOMBRE_INST=institute
+```
+
+Then use `sitios` and `cambiar_sitio`. One site is active at a time; pending write actions are discarded when you switch.
+
+## Anonymous mode
+
+With `MOODLE_ANONIMO=1`, classmates appear to the AI as stable aliases (`Estudiante-7KQ2`): their names
+(in several forms) and emails are replaced in **every** tool output, including forum posts and messages.
+Teachers and you are not changed. You can still message someone by alias. If the alias list can't be
+loaded, tools return an error instead of leaking names. It's best effort: a first name alone or a
+nickname inside a post isn't replaced.
+
 ## 1. Get your token
 
 ```bash
@@ -187,6 +222,9 @@ own server with `NTFY_SERVER` and `NTFY_TOKEN`.
 | `MOODLE_TZ` | Time zone for dates (defaults to the system's) |
 | `MOODLE_DESCARGAS` | Download folder (default `~/Downloads/moodle-student-bridge`) |
 | `MOODLE_ESCRITURA` | `1` to enable write mode (off by default) |
+| `MOODLE_ANONIMO` | `1` to show classmates as aliases |
+| `MOODLE_URL_<X>`, `MOODLE_TOKEN_<X>`, `MOODLE_NOMBRE_<X>`, `MOODLE_SITIO` | Extra Moodle sites and the one active at start |
+| `RECORDAR_ASISTENCIA` | `0` to turn off class reminders |
 | `MOODLE_HISTORIAL` | Write-action log file |
 | `NTFY_TOPIC`, `NTFY_SERVER`, `NTFY_TOKEN` | Reminders |
 | `RECORDAR_HORAS`, `INTERVALO_MIN` | When to remind (default `24,3` and `60`) |

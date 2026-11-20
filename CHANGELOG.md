@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.5.0 — 2026-11-20
+
+Experiencia. / Experience.
+
+- Comandos rápidos (prompts MCP): `/semana`, `/como-voy`, `/ponme-al-dia`, `/preparar-examen` y
+  `/revisar-tarea`.
+- Varios Moodle a la vez: `MOODLE_URL_<X>`/`MOODLE_TOKEN_<X>`/`MOODLE_NOMBRE_<X>`, herramientas `sitios`
+  y `cambiar_sitio`, y `npm run token -- --perfil <nombre>`. Al cambiar de sitio se descartan las
+  acciones preparadas.
+- Modo anónimo (`MOODLE_ANONIMO=1`): compañeros como alias estables en toda salida, ordenados por
+  alias; profesores y el propio usuario no cambian; se puede escribir a alguien por su alias; falla
+  cerrado si no puede cargar los alias.
+- `npm test` comprueba también la sintaxis de todos los archivos de `src/`.
+
 ## 1.4.0 — 2026-11-20
 
 Asistencia. / Attendance.

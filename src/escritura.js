@@ -294,7 +294,7 @@ export function validarContenido(a, { archivosNuevos = [], modo = "reemplazar", 
  * @param moodle       () => instancia Moodle
  * @param resolverTarea, resolverCurso  helpers de index.js
  */
-export function registrarEscritura({ herramienta, moodle, resolverTarea, resolverCurso, confirmaciones = new Confirmaciones() }) {
+export function registrarEscritura({ herramienta, moodle, resolverTarea, resolverCurso, resolverAlias = () => null, confirmaciones = new Confirmaciones() }) {
   const lineas = (titulo, items) => (items.length ? [`\n${titulo}`, ...items.map((i) => `- ${i}`)] : []);
 
   const pie = (codigo) =>
@@ -397,6 +397,12 @@ export function registrarEscritura({ herramienta, moodle, resolverTarea, resolve
       return { conversacion: c.id, nombre: "tú mismo (notas personales)", propio: true };
     }
     const convs = await m.conversaciones(50);
+    // Modo anónimo: el usuario (o Claude) puede escribir a alguien por su alias.
+    const porAlias = resolverAlias(d);
+    if (porAlias) {
+      const c = convs.find((cv) => cv.members.some((x) => x.id === porAlias.id) && cv.members.length <= 2);
+      return c ? { conversacion: c.id, nombre: porAlias.fullname } : { usuario: porAlias.id, nombre: porAlias.fullname };
+    }
     if (/^\d+$/.test(d)) {
       const c = convs.find((c) => c.id === Number(d));
       if (c) return { conversacion: c.id, nombre: c.name || c.members.filter((x) => x.id !== userid).map((x) => x.fullname).join(", ") };

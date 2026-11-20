@@ -167,7 +167,7 @@ export class Moodle {
 
   /** Participantes de un curso (opcionalmente de un grupo). Un estudiante solo puede pedir sus propios grupos. */
   async participantes(courseid, groupid) {
-    const options = [{ name: "userfields", value: "id,fullname,email,lastcourseaccess,roles" }];
+    const options = [{ name: "userfields", value: "id,fullname,firstname,lastname,email,lastcourseaccess,roles" }];
     if (groupid) options.push({ name: "groupid", value: groupid });
     return this.llamarCache("core_enrol_get_enrolled_users", { courseid, options });
   }

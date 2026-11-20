@@ -2,7 +2,7 @@
   "manifest_version": "0.2",
   "name": "moodle-student-bridge",
   "display_name": "Moodle Student Bridge",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "Connect Claude to your Moodle as a student: deadlines, assignments, quizzes, files, announcements and grades.",
   "long_description": "Uses your own Moodle mobile-app token (service moodle_mobile_app), so it works without an admin-issued API token. Read-only by default. Optional write mode (submit/edit/delete assignment submissions, messages, forum posts) always works in two steps: a preview with every check and warning, then an explicit confirmation code.",
   "author": {
@@ -28,7 +28,8 @@
         "MOODLE_URL": "${user_config.moodle_url}",
         "MOODLE_TOKEN": "${user_config.moodle_token}",
         "MOODLE_TZ": "${user_config.timezone}",
-        "MOODLE_ESCRITURA": "${user_config.enable_write}"
+        "MOODLE_ESCRITURA": "${user_config.enable_write}",
+        "MOODLE_ANONIMO": "${user_config.anonymous}"
       }
     }
   },
@@ -57,6 +58,13 @@
       "type": "boolean",
       "title": "Enable write mode",
       "description": "Allow submitting/editing/deleting assignment submissions, sending messages and forum posts. Every action shows a preview and needs explicit confirmation.",
+      "required": false,
+      "default": false
+    },
+    "anonymous": {
+      "type": "boolean",
+      "title": "Anonymous mode",
+      "description": "Show classmates to the AI as aliases (Estudiante-XXXX) instead of their names.",
       "required": false,
       "default": false
     }
@@ -205,6 +213,14 @@
     {
       "name": "historial_acciones",
       "description": "Write mode: log of executed actions"
+    },
+    {
+      "name": "sitios",
+      "description": "List configured Moodle sites (when more than one)"
+    },
+    {
+      "name": "cambiar_sitio",
+      "description": "Switch the active Moodle site"
     }
   ],
   "compatibility": {

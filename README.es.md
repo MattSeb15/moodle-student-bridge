@@ -51,6 +51,41 @@ Cursos y tareas se pueden indicar por id o por parte del nombre (`"fisica"`, `"s
 Ejemplos rápidos: *"¿Qué tengo pendiente esta semana?"*, *"Revisa la tarea del proyecto de Física y hazme
 un plan según la rúbrica"*, *"Lee el PDF de Leyes de Kepler y resúmelo"*, *"¿Cómo voy en Física?"*, *"¿Con quién me tocó el grupo de Cálculo?"*.
 
+## Comandos rápidos
+
+Prompts que combinan varias herramientas. En Claude aparecen como atajos:
+
+| Comando | Qué hace |
+|---|---|
+| `/semana` | Plan de la semana: entregas, cuestionarios, clases, alertas de asistencia y prioridades |
+| `/como-voy` | Notas, asistencia y atrasados por materia, y qué atender primero |
+| `/ponme-al-dia` | Qué cambió en las últimas N horas (por defecto 72) |
+| `/preparar-examen` | Guía de estudio, tus puntos débiles según intentos anteriores y un simulacro |
+| `/revisar-tarea` | Revisa tu trabajo contra el enunciado y la rúbrica antes de entregar (nunca entrega) |
+
+## Varios Moodle
+
+Agrega más sitios al `.env` con un sufijo (o con `npm run token -- --perfil instituto`):
+
+```
+MOODLE_URL=https://moodle.universidad.edu
+MOODLE_TOKEN=...
+MOODLE_NOMBRE=universidad         # opcional (por defecto "principal")
+MOODLE_URL_INST=https://moodle.instituto.edu
+MOODLE_TOKEN_INST=...
+MOODLE_NOMBRE_INST=instituto
+```
+
+Luego usa `sitios` y `cambiar_sitio`. Hay un sitio activo a la vez; al cambiar se descartan las acciones de escritura preparadas.
+
+## Modo anónimo
+
+Con `MOODLE_ANONIMO=1`, tus compañeros aparecen ante la IA como alias estables (`Estudiante-7KQ2`): sus
+nombres (en varias formas) y correos se reemplazan en **toda** salida, incluidos foros y mensajes.
+Los profesores y tú no cambian. Puedes escribirle a alguien por su alias. Si no se puede cargar la lista
+de alias, las herramientas devuelven un error en vez de mostrar nombres. Es un esfuerzo razonable: un
+nombre de pila suelto o un apodo dentro de un mensaje no se reemplaza.
+
 ## 1. Obtener tu token
 
 ```bash
@@ -177,6 +212,9 @@ usa tu propio servidor con `NTFY_SERVER` y `NTFY_TOKEN`.
 | `NTFY_TOPIC`, `NTFY_SERVER`, `NTFY_TOKEN` | Recordatorios |
 | `RECORDAR_HORAS`, `INTERVALO_MIN` | Cuándo avisar (por defecto `24,3` y `60`) |
 | `MOODLE_ESCRITURA` | `1` para activar el modo escritura (por defecto desactivado) |
+| `MOODLE_ANONIMO` | `1` para mostrar a los compañeros como alias |
+| `MOODLE_URL_<X>`, `MOODLE_TOKEN_<X>`, `MOODLE_NOMBRE_<X>`, `MOODLE_SITIO` | Moodle adicionales y el activo al arrancar |
+| `RECORDAR_ASISTENCIA` | `0` para desactivar el aviso de clases |
 | `MOODLE_HISTORIAL` | Archivo del historial de acciones de escritura |
 
 Las variables de entorno tienen prioridad sobre el `.env`.

@@ -13,6 +13,10 @@ import { FUNCIONES_ESCRITURA, FUNCIONES_LECTURA, limpiarSecretos } from "./segur
 import { registrarEstudio } from "./estudio.js";
 import { registrarOrganizacion } from "./organizacion.js";
 import { registrarAsistencia } from "./asistencia.js";
+import { Sitios, leerSitios } from "./sitios.js";
+import { Anonimizador } from "./privacidad.js";
+import { registrarPrompts } from "./prompts.js";
+import { createHash } from "node:crypto";
 
 cargarEnv();
 
@@ -20,8 +24,9 @@ const MAX_TEXTO = 60_000;
 
 const MODO_ESCRITURA = ["1", "true"].includes(process.env.MOODLE_ESCRITURA ?? "");
 
-let _moodle;
-const moodle = () => (_moodle ??= new Moodle({ url: process.env.MOODLE_URL, token: process.env.MOODLE_TOKEN, escritura: MODO_ESCRITURA }));
+// Uno o varios sitios Moodle (ver sitios.js); las herramientas siempre usan el sitio activo.
+const sitios = new Sitios(leerSitios(), { escritura: MODO_ESCRITURA, inicial: process.env.MOODLE_SITIO });
+const moodle = () => sitios.actual();
 
 /** Explicación práctica para los errores más comunes de conexión. */
 export function ayudaError(e) {
@@ -39,17 +44,28 @@ export function ayudaError(e) {
 }
 
 /** Quita el token de cualquier texto que se devuelva al cliente. */
-const limpiar = (t) => limpiarSecretos(t, [process.env.MOODLE_TOKEN]);
+const limpiar = (t) => limpiarSecretos(t, sitios.tokens());
+
+// Modo anónimo: los compañeros aparecen como alias (ver privacidad.js).
+const MODO_ANONIMO = ["1", "true"].includes(process.env.MOODLE_ANONIMO ?? "");
+const anonimo = new Anonimizador({
+  activo: MODO_ANONIMO,
+  semilla: process.env.MOODLE_ANONIMO_SEMILLA || createHash("sha256").update(`msb:${sitios.tokens().join(",")}`).digest("hex"),
+});
+sitios.alCambiar.push(() => (anonimo.listoHasta = 0));
 
 const server = new McpServer(
-  { name: "moodle-student-bridge", version: "1.4.0" },
+  { name: "moodle-student-bridge", version: "1.5.0" },
   {
     instructions:
       "Herramientas para el Moodle del estudiante. Las de lectura se pueden usar libremente. " +
       "Si existen herramientas preparar_* (modo escritura activado): NUNCA llames a `confirmar` por iniciativa propia. " +
       "Muestra al usuario el resumen completo de preparar_* (avisos y bloqueos incluidos) y llama a `confirmar` solo " +
       "después de que el usuario apruebe explícitamente esa acción concreta. Si la tarea pide declaración de entrega, " +
-      "muéstrasela y pide que la acepte antes de usar aceptar_declaracion=true.",
+      "muéstrasela y pide que la acepte antes de usar aceptar_declaracion=true." +
+      (MODO_ANONIMO
+        ? " Modo anónimo activo: los compañeros aparecen como alias 'Estudiante-XXXX'. No intentes deducir sus nombres reales; usa el alias (también sirve como destinatario de mensajes)."
+        : ""),
   },
 );
 
@@ -58,6 +74,14 @@ const texto = (t) => ({ content: [{ type: "text", text: t }] });
 /** Registra una herramienta y convierte cualquier error en un mensaje legible. */
 function herramienta(nombre, descripcion, esquema, fn) {
   server.registerTool(nombre, { description: descripcion, inputSchema: esquema }, async (args) => {
+    // Modo anónimo: los alias se cargan ANTES de ejecutar; si falla, no se devuelve nada (falla cerrado).
+    if (anonimo.activo) {
+      try {
+        await anonimo.preparar(moodle());
+      } catch (e) {
+        return { content: [{ type: "text", text: limpiar(`Error: el modo anónimo no pudo preparar los alias (${e.message}); por privacidad no se muestran resultados.`) }], isError: true };
+      }
+    }
     let salida;
     try {
       const r = await fn(args ?? {});
@@ -66,8 +90,8 @@ function herramienta(nombre, descripcion, esquema, fn) {
       const ayuda = ayudaError(e);
       salida = { content: [{ type: "text", text: `Error: ${e.message}${ayuda ? `\n${ayuda}` : ""}` }], isError: true };
     }
-    // Última barrera: ningún texto sale hacia el cliente con el token dentro.
-    for (const c of salida.content ?? []) if (c.type === "text") c.text = limpiar(c.text);
+    // Última barrera: ningún texto sale con el token dentro (ni con nombres de compañeros en modo anónimo).
+    for (const c of salida.content ?? []) if (c.type === "text") c.text = anonimo.aplicar(limpiar(c.text));
     return salida;
   });
 }
@@ -449,7 +473,9 @@ herramienta(
         incluir_correos && u.email ? ` · ${u.email}` : ""
       }`;
     const profes = us.filter(esProfesor).sort((a, b) => a.fullname.localeCompare(b.fullname));
-    const alumnos = us.filter((u) => !esProfesor(u)).sort((a, b) => a.fullname.localeCompare(b.fullname));
+    // En modo anónimo se ordena por alias: el orden alfabético real delataría los nombres.
+    const orden = (u) => (anonimo.activo ? anonimo.aplicar(u.fullname) : u.fullname);
+    const alumnos = us.filter((u) => !esProfesor(u)).sort((a, b) => orden(a).localeCompare(orden(b)));
     return [
       `# Participantes · ${c.fullname}${g ? ` · grupo ${g.name}` : ""}`,
       `${us.length} participantes encontrados`,
@@ -479,7 +505,7 @@ herramienta(
           const nombres = miembros
             .filter((u) => !esProfesor(u))
             .map((u) => (u.id === userid ? `${u.fullname} (tú)` : u.fullname))
-            .sort();
+            .sort((x, y) => anonimo.aplicar(x).localeCompare(anonimo.aplicar(y)));
           const titulo = /^grupo\b/i.test(g.name) ? g.name : `Grupo ${g.name}`;
           partes.push(`## ${titulo} (${nombres.length} integrantes)`, ...nombres.map((n) => `- ${n}`));
         }
@@ -557,9 +583,35 @@ registrarEstudio({ herramienta, moodle, resolverCurso });
 registrarOrganizacion({ herramienta, moodle, resolverCurso });
 
 // Herramientas que modifican Moodle: solo si el usuario las activa explícitamente.
-const confirmaciones = MODO_ESCRITURA ? registrarEscritura({ herramienta, moodle, resolverTarea, resolverCurso }) : null;
+const confirmaciones = MODO_ESCRITURA ? registrarEscritura({ herramienta, moodle, resolverTarea, resolverCurso, resolverAlias: (t) => anonimo.resolver(t) }) : null;
 
 // Asistencia: lectura siempre; marcar solo con modo escritura (usa los mismos códigos de confirmación).
 registrarAsistencia({ herramienta, moodle, resolverCurso, confirmaciones, escritura: MODO_ESCRITURA });
+
+// Varios Moodle: al cambiar de sitio se descartan las acciones preparadas en el anterior.
+sitios.alCambiar.push(() => confirmaciones?.pendientes.clear());
+if (sitios.lista.length > 1) {
+  herramienta("sitios", "Lista los sitios Moodle configurados (p. ej. universidad e instituto) y cuál está activo.", {}, async () =>
+    [
+      "# Sitios Moodle",
+      ...sitios.lista.map((s) => `- ${s.nombre === sitios.activo ? "▶" : " "} ${s.nombre} · ${s.url}`),
+      "",
+      "Todas las herramientas usan el sitio activo (▶). Cambia con cambiar_sitio.",
+    ].join("\n"),
+  );
+  herramienta(
+    "cambiar_sitio",
+    "Cambia el sitio Moodle activo. Las acciones preparadas y no confirmadas en el sitio anterior se descartan.",
+    { nombre: z.string().describe("Nombre del sitio (ver sitios)") },
+    async ({ nombre }) => {
+      const s = sitios.usar(nombre);
+      const info = await moodle().sitio().catch((e) => ({ error: e.message }));
+      return info.error ? `Sitio activo: ${s.nombre} (${s.url}), pero no se pudo conectar: ${info.error}` : `▶ Sitio activo: ${s.nombre} · ${info.sitename} · usuario ${info.fullname}`;
+    },
+  );
+}
+
+// Comandos rápidos (prompts MCP).
+registrarPrompts(server);
 
 await server.connect(new StdioServerTransport());
