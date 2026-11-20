@@ -32,6 +32,7 @@ con su propia cuenta. Funciona con cualquier Moodle que tenga la app móvil habi
 | `mensajes` | Conversaciones de mensajería |
 | `ver_conversacion` | Lee una conversación completa (nunca la marca como leída) |
 | `calificaciones` | Tu libro de calificaciones por curso |
+| `asistencia` | Tu asistencia por materia y parcial: porcentaje, sesiones registradas/totales, máximo alcanzable y cuántas faltas más puedes tener sin bajar del 80 % (configurable); avisa si hay una sesión abierta para marcar |
 | `resumen_notas` | La nota total de todas tus materias en una llamada, de menor a mayor |
 | `revisar_intento` | Revisa un intento **terminado** de un cuestionario: tus respuestas, puntaje y la retroalimentación que el profe permita |
 | `ver_actividad` | Lee una actividad: páginas, libros (por capítulo), carpetas, enlaces, etiquetas y archivos |
@@ -106,6 +107,7 @@ para **modificar** tu Moodle:
 | `preparar_mensaje` | Mensaje privado (`"yo"` = tus notas personales, un id de conversación o un nombre) |
 | `preparar_publicacion_foro` | Responder en una discusión o abrir una nueva |
 | `preparar_edicion_foro` / `preparar_borrado_foro` | Editar o borrar un mensaje tuyo |
+| `preparar_asistencia` | Marcar tu asistencia en una sesión abierta **ahora** (Presente por defecto) |
 | `confirmar` | Ejecuta lo preparado con su código |
 | `historial_acciones` | Lo que se ejecutó desde tu equipo |
 
@@ -157,6 +159,7 @@ Qué recibes:
 
 - ⏰ Un aviso **24 h** y otro **3 h** antes de cada entrega pendiente (`RECORDAR_HORAS=24,3`).
 - 📝 Aviso cuando publican una **calificación o retroalimentación**.
+- 📍 Aviso antes de que empiece una **clase con asistencia**, para no perder la ventana de marcado (`RECORDAR_ASISTENCIA=0` para desactivarlo).
 - 📚 Un **resumen diario** con lo que vence en la semana.
 
 Ya entregaste algo → deja de avisarte (Moodle ya no lo marca como pendiente).

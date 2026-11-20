@@ -1,16 +1,17 @@
 {
   "name": "moodle-student-bridge",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "MCP bridge for students: connect Claude to your Moodle courses, assignments, quizzes, files and grades using your own mobile-app token — no admin-issued API token needed.",
   "keywords": [
-    "moodle",
+    "attendance",
+    "claude",
+    "lms",
     "mcp",
     "model-context-protocol",
-    "claude",
-    "students",
-    "lms",
+    "moodle",
+    "ntfy",
     "reminders",
-    "ntfy"
+    "students"
   ],
   "type": "module",
   "bin": {

@@ -328,6 +328,24 @@ en varios grupos a la vez (por ejemplo, uno por parcial).
 
 ---
 
+## Asistencia
+
+> **Tú:** ¿Cómo voy de asistencia? En mi universidad necesito 80 % para pasar.
+
+> **Claude:**
+> - ✅ **Química, segundo parcial:** 95 % · puedes faltar a 2 de las 6 clases que quedan.
+> - 🟡 **Estadística, segundo parcial:** 82 % · solo puedes faltar a 1 más.
+> - ⛔ **Historia, primer parcial:** 70 % · ya no se llega al 80 % aunque asistas a todo.
+> - 📍 **Estadística:** hay una sesión abierta para marcar ahora (10:00–10:15).
+
+> **Tú:** Márcame presente en la clase de ahora.
+> (Modo escritura: Claude te muestra la sesión y el estado, y lo marca solo cuando confirmas.)
+
+Con los recordatorios activados te llega un aviso antes de cada clase con asistencia, para no
+perder la ventana de marcado.
+
+> Marca "Presente" solo si realmente estás en clase.
+
 ## 9. Avisos, notificaciones y mensajes
 
 > **Tú:** ¿Hay algo nuevo en Moodle desde ayer?

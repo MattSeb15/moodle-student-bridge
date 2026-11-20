@@ -30,6 +30,14 @@ Las fases van en orden de prioridad.
 - `trabajos_atrasados`: lo vencido del semestre, separado en "aún se puede entregar" y "perdido".
 - `ver_conversacion`: una conversación completa.
 
+## ✅ Extra — Asistencia (v1.4)
+
+- `asistencia`: porcentaje por materia y parcial, máximo alcanzable y faltas que aún puedes tener
+  frente al umbral (80 % por defecto); sesiones abiertas para marcar.
+- `preparar_asistencia` + `confirmar` (modo escritura): marcar en la sesión abierta, con verificación.
+- Recordatorio ntfy antes de cada clase con asistencia.
+- Usa las pantallas móviles del plugin (`tool_mobile_get_content`), restringidas a `mod_attendance`.
+
 ## Fase 4 — Experiencia
 
 - Prompts MCP: `/semana`, `/preparar-examen`, `/revisar-tarea`, `/ponme-al-dia`.

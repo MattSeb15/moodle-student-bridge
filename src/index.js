@@ -12,6 +12,7 @@ import { analizarTarea, describirEntrega, registrarEscritura } from "./escritura
 import { FUNCIONES_ESCRITURA, FUNCIONES_LECTURA, limpiarSecretos } from "./seguridad.js";
 import { registrarEstudio } from "./estudio.js";
 import { registrarOrganizacion } from "./organizacion.js";
+import { registrarAsistencia } from "./asistencia.js";
 
 cargarEnv();
 
@@ -41,7 +42,7 @@ export function ayudaError(e) {
 const limpiar = (t) => limpiarSecretos(t, [process.env.MOODLE_TOKEN]);
 
 const server = new McpServer(
-  { name: "moodle-student-bridge", version: "1.3.0" },
+  { name: "moodle-student-bridge", version: "1.4.0" },
   {
     instructions:
       "Herramientas para el Moodle del estudiante. Las de lectura se pueden usar libremente. " +
@@ -503,6 +504,7 @@ const FUNCIONALIDADES = [
   ["Calendario y suscripción", ["core_calendar_get_calendar_events", "core_calendar_get_calendar_export_token"]],
   ["Resumen de notas", ["gradereport_overview_get_course_grades"]],
   ["Conversaciones completas", ["core_message_get_conversation_messages"]],
+  ["Asistencia (pantalla móvil)", ["tool_mobile_get_content"]],
   ["Foros y anuncios", ["mod_forum_get_forums_by_courses", "mod_forum_get_forum_discussions", "mod_forum_get_discussion_posts"]],
   ["Notificaciones y mensajes", ["message_popup_get_popup_notifications", "core_message_get_conversations"]],
   ["Participantes y grupos", ["core_enrol_get_enrolled_users", "core_group_get_course_user_groups", "core_group_get_groups_for_selector"]],
@@ -531,7 +533,7 @@ herramienta(
       const nota = esEscritura && !MODO_ESCRITURA ? " (modo escritura desactivado)" : "";
       return `${estado} ${nombre}${nota}${faltan.length ? ` · faltan: ${faltan.join(", ")}` : ""}`;
     });
-    const usadas = [...FUNCIONES_LECTURA, ...(MODO_ESCRITURA ? FUNCIONES_ESCRITURA : [])];
+    const usadas = [...FUNCIONES_LECTURA, "tool_mobile_get_content", ...(MODO_ESCRITURA ? FUNCIONES_ESCRITURA : [])];
     return [
       "# Estado de la conexión",
       `✅ Token válido · usuario: ${s.fullname}`,
@@ -555,6 +557,9 @@ registrarEstudio({ herramienta, moodle, resolverCurso });
 registrarOrganizacion({ herramienta, moodle, resolverCurso });
 
 // Herramientas que modifican Moodle: solo si el usuario las activa explícitamente.
-if (MODO_ESCRITURA) registrarEscritura({ herramienta, moodle, resolverTarea, resolverCurso });
+const confirmaciones = MODO_ESCRITURA ? registrarEscritura({ herramienta, moodle, resolverTarea, resolverCurso }) : null;
+
+// Asistencia: lectura siempre; marcar solo con modo escritura (usa los mismos códigos de confirmación).
+registrarAsistencia({ herramienta, moodle, resolverCurso, confirmaciones, escritura: MODO_ESCRITURA });
 
 await server.connect(new StdioServerTransport());

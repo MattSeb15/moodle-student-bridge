@@ -59,7 +59,7 @@ export class Moodle {
   }
 
   async llamar(funcion, params = {}) {
-    const motivo = motivoFuncionNoPermitida(funcion, { escritura: this.escritura });
+    const motivo = motivoFuncionNoPermitida(funcion, { escritura: this.escritura, params });
     if (motivo) throw new MoodleError(`Bloqueado por seguridad: ${motivo}`, "no_permitida");
     const cuerpo = aplanar({ ...params, wstoken: this.token, wsfunction: funcion, moodlewsrestformat: "json" });
     const res = await fetch(`${this.url}/webservice/rest/server.php`, {
@@ -193,6 +193,15 @@ export class Moodle {
       throw new MoodleError("Bloqueado por seguridad: solo se descargan archivos del propio Moodle.", "no_permitida");
     u.searchParams.set("token", this.token);
     return u;
+  }
+
+  /** Pantalla móvil de un plugin (la misma que usa la app oficial). Lista cerrada en seguridad.js. */
+  async contenidoMovil(component, method, args = {}) {
+    return this.llamar("tool_mobile_get_content", {
+      component,
+      method,
+      args: Object.entries(args).map(([name, value]) => ({ name, value: String(value) })),
+    });
   }
 
   /** Secciones y módulos de un curso (con caché). */

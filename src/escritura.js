@@ -10,6 +10,7 @@
 import { randomInt } from "node:crypto";
 import { appendFile, mkdir, readFile, realpath, stat } from "node:fs/promises";
 import { motivoArchivoBloqueado } from "./seguridad.js";
+import { ejecutarAsistencia } from "./asistencia.js";
 import { homedir } from "node:os";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { z } from "zod";
@@ -570,6 +571,8 @@ export async function ejecutar(m, acc, { aceptar_declaracion, resolverTarea } = 
       const despues = await analizarTarea(m, t);
       return { texto: `✔ Entrega eliminada de "${acc.nombre}". Estado ahora: ${despues.estado}.`, detalle: { assignid: acc.assignid } };
     }
+    case "asistencia":
+      return ejecutarAsistencia(m, acc);
     case "mensaje": {
       let r;
       if (acc.conversacion) r = await m.llamar("core_message_send_messages_to_conversation", { conversationid: acc.conversacion, messages: [{ text: acc.texto, textformat: 2 }] });

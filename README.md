@@ -50,6 +50,7 @@ The tool names are in Spanish, but Claude understands requests in any language.
 | `mensajes` | Messaging conversations |
 | `ver_conversacion` | Read a full messaging conversation (never marks as read) |
 | `calificaciones` | Your gradebook for a course |
+| `asistencia` | Attendance per course and term: percentage, sessions taken/total, best possible, and how many more absences you can afford before dropping under 80 % (configurable); flags sessions open for self-marking now |
 | `resumen_notas` | Total grade of every course in one call, lowest first |
 | `revisar_intento` | Review a finished quiz attempt: your answers, marks and the feedback the teacher allows |
 | `ver_actividad` | Read an activity: pages, books (by chapter), folders, links, labels, files |
@@ -119,6 +120,7 @@ your Moodle:
 | `preparar_mensaje` | Private message (`"yo"` = your personal notes, a conversation id or a name) |
 | `preparar_publicacion_foro` | Reply to a discussion or start a new one |
 | `preparar_edicion_foro` / `preparar_borrado_foro` | Edit or delete one of your forum posts |
+| `preparar_asistencia` | Self-mark attendance in a session that is open **now** (Present by default) |
 | `confirmar` | Runs a prepared action using its code |
 | `historial_acciones` | Log of what was executed from your machine |
 
@@ -169,6 +171,7 @@ You get:
 
 - ⏰ A reminder **24 h** and another **3 h** before each pending deadline (`RECORDAR_HORAS=24,3`).
 - 📝 A notification when a **grade or feedback** is published.
+- 📍 A heads-up before a **class with attendance** starts, so you don't miss the self-marking window (`RECORDAR_ASISTENCIA=0` to turn off).
 - 📚 A **daily summary** of the week's deadlines.
 
 Once you submit something, it stops reminding you.

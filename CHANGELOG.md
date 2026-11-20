@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.4.0 — 2026-11-20
+
+Asistencia. / Attendance.
+
+- `asistencia`: porcentaje en cada materia y parcial, sesiones registradas y totales, máximo
+  alcanzable y **cuántas faltas más puedes tener** sin bajar del umbral (80 % por defecto,
+  configurable). Avisa de las sesiones abiertas para marcar ahora.
+- `preparar_asistencia` + `confirmar` (modo escritura): marca tu asistencia en la sesión abierta
+  (Presente por defecto), con aviso de honestidad académica, revalidación y verificación posterior.
+- Recordatorios: aviso ntfy antes de cada clase con asistencia (`RECORDAR_ASISTENCIA=0` lo desactiva).
+- Seguridad: `tool_mobile_get_content` solo para `mod_attendance` (`mobile_view_activity`,
+  `mobile_user_form`); los argumentos que marcan exigen el modo escritura.
+
 ## 1.3.0 — 2026-11-20
 
 Organización. / Organization tools.

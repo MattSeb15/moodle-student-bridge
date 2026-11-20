@@ -59,8 +59,34 @@ export const FUNCIONES_ESCRITURA = new Set([
   "mod_forum_delete_post",
 ]);
 
+/**
+ * tool_mobile_get_content ejecuta "pantallas móviles" de cualquier plugin, así que se restringe a una
+ * lista cerrada de componente + método. Los argumentos que hacen que la pantalla GUARDE algo
+ * (p. ej. `status` en asistencia) exigen el modo escritura.
+ */
+const CONTENIDO_MOVIL = {
+  mod_attendance: {
+    metodos: new Set(["mobile_view_activity", "mobile_user_form"]),
+    argsEscritura: new Set(["status", "studentpass"]),
+    metodoEscritura: "mobile_view_activity",
+  },
+};
+
+function motivoContenidoMovil(params = {}, escritura) {
+  const regla = CONTENIDO_MOVIL[params.component];
+  if (!regla) return `tool_mobile_get_content solo está permitido para: ${Object.keys(CONTENIDO_MOVIL).join(", ")}.`;
+  if (!regla.metodos.has(params.method)) return `Método "${params.method}" de ${params.component} no permitido.`;
+  const nombres = (params.args ?? []).map((a) => a?.name);
+  if (nombres.some((n) => regla.argsEscritura.has(n))) {
+    if (!escritura) return `Marcar o guardar en ${params.component} modifica Moodle y el modo escritura está desactivado.`;
+    if (params.method !== regla.metodoEscritura) return "Combinación de método y argumentos no permitida.";
+  }
+  return null;
+}
+
 /** Devuelve null si se permite, o el motivo del rechazo. */
-export function motivoFuncionNoPermitida(funcion, { escritura = false } = {}) {
+export function motivoFuncionNoPermitida(funcion, { escritura = false, params } = {}) {
+  if (funcion === "tool_mobile_get_content") return motivoContenidoMovil(params, escritura);
   if (FUNCIONES_LECTURA.has(funcion)) return null;
   if (FUNCIONES_ESCRITURA.has(funcion)) return escritura ? null : `"${funcion}" modifica Moodle y el modo escritura está desactivado.`;
   return `"${funcion}" no está en la lista de funciones permitidas de moodle-student-bridge.`;

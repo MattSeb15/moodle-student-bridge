@@ -46,6 +46,12 @@ export function notificacionesNuevas(notifs, { ahora, intervaloMin }) {
   );
 }
 
+/** Clases con asistencia que empiezan antes de la próxima ejecución (las ventanas de marcado son cortas). */
+export function clasesPorEmpezar(eventos, { ahora, intervaloMin }) {
+  const hasta = ahora + intervaloMin * 60;
+  return eventos.filter((e) => (e.eventtype === "attendance" || e.modulename === "attendance") && e.timestart > ahora && e.timestart <= hasta);
+}
+
 // En GitHub Actions los registros de un repo público los puede ver cualquiera:
 // ahí nunca se imprime el contenido de los avisos (nombres de tareas, cursos, notas).
 const LOGS_PUBLICOS = process.env.GITHUB_ACTIONS === "true";
@@ -121,7 +127,31 @@ async function main() {
     await enviar({ titulo: `📝 ${n.subject}`, mensaje: n.smallmessage || n.subject, url: n.contexturl ?? undefined, etiquetas: ["memo"] }, prueba);
   }
 
-  console.log(`${new Date().toISOString()} · ${avisos.length} recordatorios, ${nuevas.length} notificaciones${prueba ? " (prueba)" : ""}`);
+  let clases = [];
+  if (process.env.RECORDAR_ASISTENCIA !== "0") {
+    const cursos = await m.cursos();
+    const porId = new Map(cursos.map((c) => [c.id, c]));
+    const r = await m.llamar("core_calendar_get_calendar_events", {
+      events: { courseids: cursos.map((c) => c.id) },
+      options: { userevents: 0, siteevents: 0, timestart: ahora, timeend: ahora + intervaloMin * 60 },
+    });
+    clases = clasesPorEmpezar(r.events ?? [], { ahora, intervaloMin });
+    for (const e of clases) {
+      const hora = new Date(e.timestart * 1000).toLocaleTimeString("es", { timeZone: process.env.MOODLE_TZ || undefined, hour: "2-digit", minute: "2-digit" });
+      await enviar(
+        {
+          titulo: `📍 Clase a las ${hora}: marca tu asistencia`,
+          mensaje: `${porId.get(e.courseid)?.fullname ?? ""}\n${e.name}${e.timeduration ? ` · ${Math.round(e.timeduration / 60)} min` : ""}`.trim(),
+          url: `${m.url}/course/view.php?id=${e.courseid}`,
+          prioridad: 4,
+          etiquetas: ["round_pushpin"],
+        },
+        prueba,
+      );
+    }
+  }
+
+  console.log(`${new Date().toISOString()} · ${avisos.length} recordatorios, ${nuevas.length} notificaciones, ${clases.length} clases${prueba ? " (prueba)" : ""}`);
 }
 
 if (process.argv[1] && import.meta.url.endsWith(process.argv[1].replace(/\\/g, "/").split("/").pop())) {
