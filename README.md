@@ -143,6 +143,20 @@ npm run probar    # smoke test: your user and what's due this week
 claude mcp add moodle-student --scope user -- node /path/to/moodle-student-bridge/src/index.js
 ```
 
+## Use it from claude.ai and your phone (remote mode)
+
+Run it as a web server and add it to claude.ai as a **custom connector**: it then works in the browser
+and in the Claude mobile app.
+
+```bash
+npx moodle-student-bridge --http --nueva-clave   # generate MOODLE_REMOTO_CLAVE
+npm run remoto                                   # + a tunnel, or deploy the Dockerfile
+```
+
+Connector URL: `https://your-domain/mcp/<MOODLE_REMOTO_CLAVE>`. Your Moodle token stays on your server.
+Read-only by default; in remote mode, write mode needs **both** `MOODLE_ESCRITURA=1` and
+`MOODLE_REMOTO_ESCRITURA=1`. Full guide (Spanish): [docs/REMOTO.md](docs/REMOTO.md).
+
 ## Write mode (optional)
 
 Set `MOODLE_ESCRITURA=1` (or tick *Enable write mode* in Claude Desktop) to get tools that **change**

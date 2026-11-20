@@ -15,7 +15,7 @@ jobs:
             echo "::error::Hay un archivo .env versionado. Quítalo y regenera el token."; exit 1
           fi
           # Tokens de Moodle (32 hex) o enlaces moodlemobile://token= fuera de los tests
-          if git grep -n -E 'moodlemobile://token=[A-Za-z0-9+/=]{20,}|(TOKEN|wstoken|token)[=:" ]+[0-9a-f]{32}\b' -- ':!test/' ; then
+          if git grep -n -E 'moodlemobile://token=[A-Za-z0-9+/=]{20,}|(TOKEN|wstoken|token)[=:" ]+[0-9a-f]{32}\b|MOODLE_REMOTO_CLAVE=[A-Za-z0-9_-]{32,}' -- ':!test/' ; then
             echo "::error::Parece haber un token real en el código. Elimínalo y regenera el token."; exit 1
           fi
 
@@ -33,3 +33,20 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npx -y @anthropic-ai/mcpb@2.1.2 validate manifest.json
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Construir imagen
+        run: docker build -t msb .
+      - name: Arrancar y comprobar /salud y que la clave no se imprime
+        run: |
+          CLAVE=$(openssl rand -base64 48 | tr -dc 'A-Za-z0-9' | head -c 44)
+          docker run -d --name msb -p 3000:3000 -e MOODLE_URL=http://127.0.0.1:9 -e MOODLE_TOKEN=$(printf 'f%.0s' {1..32}) -e MOODLE_REMOTO_CLAVE=$CLAVE msb
+          for i in $(seq 1 20); do curl -fs http://127.0.0.1:3000/salud && break; sleep 1; done
+          curl -fs http://127.0.0.1:3000/salud
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/mcp/incorrecta)" = "404"
+          docker exec msb id -u | grep -vx 0
+          if docker logs msb 2>&1 | grep -q "$CLAVE"; then echo "::error::La clave aparece en los registros"; exit 1; fi
+          docker rm -f msb

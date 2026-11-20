@@ -112,7 +112,7 @@ export function crearBuscador(consulta) {
 
 // ------------------------------------------------------------------ registro
 
-export function registrarEstudio({ herramienta, moodle, resolverCurso }) {
+export function registrarEstudio({ herramienta, moodle, resolverCurso, remoto = false }) {
   const cursosObjetivo = async (curso) => {
     const c = await resolverCurso(curso);
     return c ? [c] : moodle().cursos();
@@ -335,9 +335,9 @@ export function registrarEstudio({ herramienta, moodle, resolverCurso }) {
     },
   );
 
-  // ---------------- descargar_materiales
+  // ---------------- descargar_materiales (no en remoto: el servidor no tiene acceso al dispositivo del usuario)
 
-  herramienta(
+  if (!remoto) herramienta(
     "descargar_materiales",
     "Descarga los archivos de un curso (o de una sección) a tu computadora, organizados en Descargas/moodle-student-bridge/<curso>/<sección>/. No vuelve a bajar lo que ya tienes. No modifica Moodle.",
     {

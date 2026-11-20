@@ -22,7 +22,12 @@ cargarEnv();
 
 const MAX_TEXTO = 60_000;
 
-const MODO_ESCRITURA = ["1", "true"].includes(process.env.MOODLE_ESCRITURA ?? "");
+const activado = (v) => ["1", "true"].includes(process.env[v] ?? "");
+
+// Modo remoto (HTTP, para claude.ai web y móvil): ver remoto.js.
+const MODO_REMOTO = process.argv.includes("--http") || activado("MOODLE_REMOTO");
+// En remoto, escribir en Moodle exige además MOODLE_REMOTO_ESCRITURA=1 (doble llave a propósito).
+const MODO_ESCRITURA = activado("MOODLE_ESCRITURA") && (!MODO_REMOTO || activado("MOODLE_REMOTO_ESCRITURA"));
 
 // Uno o varios sitios Moodle (ver sitios.js); las herramientas siempre usan el sitio activo.
 const sitios = new Sitios(leerSitios(), { escritura: MODO_ESCRITURA, inicial: process.env.MOODLE_SITIO });
@@ -54,9 +59,8 @@ const anonimo = new Anonimizador({
 });
 sitios.alCambiar.push(() => (anonimo.listoHasta = 0));
 
-const server = new McpServer(
-  { name: "moodle-student-bridge", version: "1.5.0" },
-  {
+const INFO_SERVIDOR = { name: "moodle-student-bridge", version: "1.6.0" };
+const OPCIONES_SERVIDOR = {
     instructions:
       "Herramientas para el Moodle del estudiante. Las de lectura se pueden usar libremente. " +
       "Si existen herramientas preparar_* (modo escritura activado): NUNCA llames a `confirmar` por iniciativa propia. " +
@@ -65,15 +69,29 @@ const server = new McpServer(
       "muéstrasela y pide que la acepte antes de usar aceptar_declaracion=true." +
       (MODO_ANONIMO
         ? " Modo anónimo activo: los compañeros aparecen como alias 'Estudiante-XXXX'. No intentes deducir sus nombres reales; usa el alias (también sirve como destinatario de mensajes)."
-        : ""),
-  },
-);
+        : "") +
+      (MODO_REMOTO ? " Servidor remoto: no tiene acceso a los archivos del dispositivo del usuario." : ""),
+};
 
 const texto = (t) => ({ content: [{ type: "text", text: t }] });
 
+/**
+ * Herramientas registradas. Se guardan en una lista para poder crear un servidor MCP por sesión
+ * (modo remoto) o uno solo (modo local por stdio).
+ */
+const HERRAMIENTAS = [];
+
+/** Crea un servidor MCP con todas las herramientas y comandos rápidos. */
+export function crearServidor() {
+  const s = new McpServer(INFO_SERVIDOR, OPCIONES_SERVIDOR);
+  for (const h of HERRAMIENTAS) s.registerTool(h.nombre, { description: h.descripcion, inputSchema: h.esquema }, h.manejar);
+  registrarPrompts(s);
+  return s;
+}
+
 /** Registra una herramienta y convierte cualquier error en un mensaje legible. */
 function herramienta(nombre, descripcion, esquema, fn) {
-  server.registerTool(nombre, { description: descripcion, inputSchema: esquema }, async (args) => {
+  HERRAMIENTAS.push({ nombre, descripcion, esquema, manejar: async (args) => {
     // Modo anónimo: los alias se cargan ANTES de ejecutar; si falla, no se devuelve nada (falla cerrado).
     if (anonimo.activo) {
       try {
@@ -93,7 +111,7 @@ function herramienta(nombre, descripcion, esquema, fn) {
     // Última barrera: ningún texto sale con el token dentro (ni con nombres de compañeros en modo anónimo).
     for (const c of salida.content ?? []) if (c.type === "text") c.text = anonimo.aplicar(limpiar(c.text));
     return salida;
-  });
+  } });
 }
 
 /** Busca un curso por id o por parte del nombre. */
@@ -578,12 +596,12 @@ herramienta(
 );
 
 // Fase 2: estudiar (solo lectura).
-registrarEstudio({ herramienta, moodle, resolverCurso });
+registrarEstudio({ herramienta, moodle, resolverCurso, remoto: MODO_REMOTO });
 // Fase 3: organización (solo lectura).
-registrarOrganizacion({ herramienta, moodle, resolverCurso });
+registrarOrganizacion({ herramienta, moodle, resolverCurso, remoto: MODO_REMOTO });
 
 // Herramientas que modifican Moodle: solo si el usuario las activa explícitamente.
-const confirmaciones = MODO_ESCRITURA ? registrarEscritura({ herramienta, moodle, resolverTarea, resolverCurso, resolverAlias: (t) => anonimo.resolver(t) }) : null;
+const confirmaciones = MODO_ESCRITURA ? registrarEscritura({ herramienta, moodle, resolverTarea, resolverCurso, resolverAlias: (t) => anonimo.resolver(t), remoto: MODO_REMOTO }) : null;
 
 // Asistencia: lectura siempre; marcar solo con modo escritura (usa los mismos códigos de confirmación).
 registrarAsistencia({ herramienta, moodle, resolverCurso, confirmaciones, escritura: MODO_ESCRITURA });
@@ -611,7 +629,14 @@ if (sitios.lista.length > 1) {
   );
 }
 
-// Comandos rápidos (prompts MCP).
-registrarPrompts(server);
-
-await server.connect(new StdioServerTransport());
+if (MODO_REMOTO) {
+  // Servidor HTTP para claude.ai (web y móvil): un servidor MCP por sesión.
+  const { iniciarRemoto, generarClave } = await import("./remoto.js");
+  if (process.argv.includes("--nueva-clave")) {
+    console.log(`MOODLE_REMOTO_CLAVE=${generarClave()}`);
+    process.exit(0);
+  }
+  await iniciarRemoto(crearServidor, { escritura: MODO_ESCRITURA });
+} else {
+  await crearServidor().connect(new StdioServerTransport());
+}

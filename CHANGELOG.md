@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.6.0 — 2026-11-20
+
+Modo remoto. / Remote mode.
+
+- `--http` (o `npm run remoto`): servidor MCP por Streamable HTTP para usarlo como conector
+  personalizado en claude.ai (web y app móvil). Un servidor MCP por sesión.
+- Seguridad: URL con clave secreta (≥ 32 caracteres, comparación en tiempo constante, 404 sin pistas),
+  límite por IP, límite de tamaño, caducidad de sesiones, protección contra DNS rebinding opcional,
+  registros sin la clave. `--nueva-clave` genera una.
+- En remoto: sin `descargar_materiales`, sin exportar `.ics` y sin subir archivos locales; la
+  escritura exige además `MOODLE_REMOTO_ESCRITURA=1`.
+- `Dockerfile` (sin root, con healthcheck) y guía `docs/REMOTO.md` (túnel o nube).
+
 ## 1.5.0 — 2026-11-20
 
 Experiencia. / Experience.

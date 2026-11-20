@@ -46,8 +46,8 @@ Las fases van en orden de prioridad.
 
 ## Fase 5 — Grandes y opcionales
 
-- Modo remoto (HTTP) para usarlo desde claude.ai o el celular.
-- Exportar apuntes del curso a un vault de Obsidian.
+- ✅ Modo remoto (HTTP) para usarlo desde claude.ai o el celular (v1.6) — ver [REMOTO.md](REMOTO.md).
+- ⏸ Exportar apuntes del curso a un vault de Obsidian (pospuesto).
 
 ## Fase 6 — Modo restringido: cuestionarios (pruebas y demostración)
 

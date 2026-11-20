@@ -294,7 +294,7 @@ export function validarContenido(a, { archivosNuevos = [], modo = "reemplazar", 
  * @param moodle       () => instancia Moodle
  * @param resolverTarea, resolverCurso  helpers de index.js
  */
-export function registrarEscritura({ herramienta, moodle, resolverTarea, resolverCurso, resolverAlias = () => null, confirmaciones = new Confirmaciones() }) {
+export function registrarEscritura({ herramienta, moodle, resolverTarea, resolverCurso, resolverAlias = () => null, remoto = false, confirmaciones = new Confirmaciones() }) {
   const lineas = (titulo, items) => (items.length ? [`\n${titulo}`, ...items.map((i) => `- ${i}`)] : []);
 
   const pie = (codigo) =>
@@ -316,6 +316,8 @@ export function registrarEscritura({ herramienta, moodle, resolverTarea, resolve
     },
     async ({ tarea, curso, archivos = [], texto, modo = "reemplazar", enviar_para_calificar = true }) => {
       if (!archivos.length && texto === undefined) throw new MoodleError("Indica archivos y/o texto para entregar.");
+      if (remoto && archivos.length)
+        throw new MoodleError("En modo remoto no se pueden subir archivos: el servidor no tiene acceso a tu dispositivo. Usa texto en línea o el MCP local en tu computadora.");
       const t = await resolverTarea(tarea, curso);
       const a = await analizarTarea(moodle(), t);
       const nuevos = await leerArchivosLocales(archivos);

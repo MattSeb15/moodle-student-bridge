@@ -100,7 +100,7 @@ export function generarIcs(eventos, { host = "moodle", cursos = new Map(), ahora
 
 // ------------------------------------------------------------------ registro
 
-export function registrarOrganizacion({ herramienta, moodle, resolverCurso }) {
+export function registrarOrganizacion({ herramienta, moodle, resolverCurso, remoto = false }) {
   herramienta(
     "calendario",
     "Calendario completo: entregas, apertura y cierre de cuestionarios, clases con asistencia y eventos del curso o de la institución, día por día. Puede exportarlo a .ics o darte el enlace de suscripción oficial de Moodle para Google Calendar/Outlook.",
@@ -139,7 +139,8 @@ export function registrarOrganizacion({ herramienta, moodle, resolverCurso }) {
         partes.push(`- ${hora}${dur} · ${tipoTxt} · ${nombreEvento(e)}${porId.get(e.courseid) ? ` — ${nombreMateria(porId.get(e.courseid))}` : ""}${e.location ? ` · 📍 ${e.location}` : ""}`);
       }
 
-      if (exportar_ics && eventos.length) {
+      if (exportar_ics && remoto) partes.push("", "📅 En modo remoto no se puede guardar un archivo .ics en tu dispositivo: usa suscripcion=true para obtener el enlace que se actualiza solo.");
+      if (exportar_ics && !remoto && eventos.length) {
         const base = resolve(process.env.MOODLE_DESCARGAS || join(homedir(), "Downloads", "moodle-student-bridge"));
         await mkdir(base, { recursive: true });
         const ruta = join(base, `calendario-moodle${c ? `-${c.id}` : ""}.ics`);

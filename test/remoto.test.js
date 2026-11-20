@@ -1,0 +1,92 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { claveValida, crearLimitador, generarClave, mismaClave } from "../src/remoto.js";
+
+test("claves: longitud mínima, caracteres seguros y comparación constante", () => {
+  const c = generarClave();
+  assert.ok(claveValida(c) && c.length >= 43);
+  assert.equal(claveValida("corta"), false);
+  assert.equal(claveValida("x".repeat(40) + "/../"), false);
+  assert.equal(mismaClave("/mcp/abc", "/mcp/abc"), true);
+  assert.equal(mismaClave("/mcp/abd", "/mcp/abc"), false);
+  assert.equal(mismaClave("/mcp/ab", "/mcp/abc"), false);
+});
+
+test("limitador: corta al pasar el máximo y se recupera al minuto", () => {
+  let t = 0;
+  const ok = crearLimitador(3, () => t);
+  assert.deepEqual([ok("a"), ok("a"), ok("a"), ok("a")], [true, true, true, false]);
+  assert.equal(ok("b"), true, "otra IP tiene su propio cupo");
+  t = 61_000;
+  assert.equal(ok("a"), true);
+});
+
+/** Arranca el servidor remoto real en un puerto libre (Moodle inalcanzable: no se usa la red). */
+async function arrancar(env) {
+  const clave = generarClave();
+  const srv = spawn(process.execPath, ["src/index.js", "--http"], {
+    env: { ...process.env, MOODLE_URL: "http://127.0.0.1:9", MOODLE_TOKEN: "f".repeat(32), MOODLE_REMOTO_CLAVE: clave, PORT: "0", ...env },
+    stdio: ["ignore", "ignore", "pipe"],
+  });
+  let log = "";
+  const puerto = await new Promise((ok, mal) => {
+    const t = setTimeout(() => mal(new Error(`no arrancó: ${log}`)), 15_000);
+    srv.stderr.on("data", (d) => {
+      log += d;
+      const m = log.match(/escuchando en http:\/\/127\.0\.0\.1:(\d+)/);
+      if (m) {
+        clearTimeout(t);
+        ok(Number(m[1]));
+      }
+    });
+  });
+  return { srv, clave, base: `http://127.0.0.1:${puerto}`, log: () => log };
+}
+
+test("servidor remoto: rutas, clave y herramientas por HTTP", async () => {
+  const { srv, clave, base, log } = await arrancar({});
+  try {
+    assert.ok(!log().includes(clave), "la clave no se imprime si viene de la configuración");
+    assert.equal((await fetch(`${base}/salud`)).status, 200);
+    assert.equal((await fetch(`${base}/`)).status, 404);
+    assert.equal((await fetch(`${base}/mcp/${"x".repeat(43)}`, { method: "POST" })).status, 404);
+    assert.equal((await fetch(`${base}/mcp/${clave}`, { method: "GET" })).status, 400, "sin sesión ni inicialización");
+    const c = new Client({ name: "t", version: "0" });
+    await c.connect(new StreamableHTTPClientTransport(new URL(`${base}/mcp/${clave}`)));
+    const nombres = (await c.listTools()).tools.map((t) => t.name);
+    assert.ok(nombres.includes("resumen_semanal") && nombres.includes("asistencia"));
+    assert.ok(!nombres.includes("descargar_materiales"), "en remoto no se descargan archivos al servidor");
+    assert.ok(!nombres.some((n) => n.startsWith("preparar_")), "sin modo escritura");
+    assert.equal((await c.listPrompts()).prompts.length, 5);
+    await c.close();
+  } finally {
+    srv.kill();
+  }
+});
+
+test("servidor remoto: la escritura exige doble llave y nunca sube archivos locales", async () => {
+  const solo = await arrancar({ MOODLE_ESCRITURA: "1" });
+  try {
+    const c = new Client({ name: "t", version: "0" });
+    await c.connect(new StreamableHTTPClientTransport(new URL(`${solo.base}/mcp/${solo.clave}`)));
+    assert.ok(!(await c.listTools()).tools.some((t) => t.name === "preparar_entrega"), "MOODLE_ESCRITURA sola no basta en remoto");
+    await c.close();
+  } finally {
+    solo.srv.kill();
+  }
+  const doble = await arrancar({ MOODLE_ESCRITURA: "1", MOODLE_REMOTO_ESCRITURA: "1" });
+  try {
+    const c = new Client({ name: "t", version: "0" });
+    await c.connect(new StreamableHTTPClientTransport(new URL(`${doble.base}/mcp/${doble.clave}`)));
+    assert.ok((await c.listTools()).tools.some((t) => t.name === "preparar_entrega"));
+    const r = await c.callTool({ name: "preparar_entrega", arguments: { tarea: "1", archivos: ["C:/tarea.zip"] } });
+    assert.equal(r.isError, true);
+    assert.match(r.content[0].text, /En modo remoto no se pueden subir archivos/);
+    await c.close();
+  } finally {
+    doble.srv.kill();
+  }
+});
