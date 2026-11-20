@@ -19,6 +19,8 @@ con su propia cuenta. Funciona con cualquier Moodle que tenga la app móvil habi
 |---|---|
 | `resumen_semanal` | Todo lo pendiente y lo nuevo en una sola llamada |
 | `proximos_vencimientos` | Línea de tiempo: lo que vence en los próximos N días (y lo vencido) |
+| `calendario` | Calendario completo día por día: entregas, apertura/cierre de cuestionarios, clases (asistencia) y eventos; exporta .ics o da el enlace de suscripción oficial |
+| `trabajos_atrasados` | Lo vencido: lo que aún puedes entregar tarde, borradores sin enviar y lo que ya se perdió |
 | `listar_cursos` | Cursos en los que estás matriculado |
 | `listar_tareas` | Tareas por curso con fechas |
 | `ver_tarea` | Enunciado, rúbricas, adjuntos, estado de tu entrega y retroalimentación |
@@ -28,7 +30,9 @@ con su propia cuenta. Funciona con cualquier Moodle que tenga la app móvil habi
 | `anuncios` / `ver_discusion` | Avisos de profesores y foros |
 | `notificaciones` | La campana: notas publicadas, retroalimentación, cambios (no las marca como leídas) |
 | `mensajes` | Conversaciones de mensajería |
+| `ver_conversacion` | Lee una conversación completa (nunca la marca como leída) |
 | `calificaciones` | Tu libro de calificaciones por curso |
+| `resumen_notas` | La nota total de todas tus materias en una llamada, de menor a mayor |
 | `revisar_intento` | Revisa un intento **terminado** de un cuestionario: tus respuestas, puntaje y la retroalimentación que el profe permita |
 | `ver_actividad` | Lee una actividad: páginas, libros (por capítulo), carpetas, enlaces, etiquetas y archivos |
 | `novedades` | Qué cambió en las últimas N horas: materiales nuevos o actualizados, tareas, notas, foros |

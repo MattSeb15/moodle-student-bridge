@@ -11,6 +11,7 @@ import { formatearEvento, resumen } from "./resumen.js";
 import { analizarTarea, describirEntrega, registrarEscritura } from "./escritura.js";
 import { FUNCIONES_ESCRITURA, FUNCIONES_LECTURA, limpiarSecretos } from "./seguridad.js";
 import { registrarEstudio } from "./estudio.js";
+import { registrarOrganizacion } from "./organizacion.js";
 
 cargarEnv();
 
@@ -40,7 +41,7 @@ export function ayudaError(e) {
 const limpiar = (t) => limpiarSecretos(t, [process.env.MOODLE_TOKEN]);
 
 const server = new McpServer(
-  { name: "moodle-student-bridge", version: "1.2.0" },
+  { name: "moodle-student-bridge", version: "1.3.0" },
   {
     instructions:
       "Herramientas para el Moodle del estudiante. Las de lectura se pueden usar libremente. " +
@@ -499,6 +500,9 @@ const FUNCIONALIDADES = [
   ["Calificaciones", ["gradereport_user_get_grade_items"]],
   ["Revisión de cuestionarios", ["mod_quiz_get_attempt_review", "mod_quiz_get_combined_review_options"]],
   ["Novedades", ["core_course_get_updates_since"]],
+  ["Calendario y suscripción", ["core_calendar_get_calendar_events", "core_calendar_get_calendar_export_token"]],
+  ["Resumen de notas", ["gradereport_overview_get_course_grades"]],
+  ["Conversaciones completas", ["core_message_get_conversation_messages"]],
   ["Foros y anuncios", ["mod_forum_get_forums_by_courses", "mod_forum_get_forum_discussions", "mod_forum_get_discussion_posts"]],
   ["Notificaciones y mensajes", ["message_popup_get_popup_notifications", "core_message_get_conversations"]],
   ["Participantes y grupos", ["core_enrol_get_enrolled_users", "core_group_get_course_user_groups", "core_group_get_groups_for_selector"]],
@@ -547,6 +551,8 @@ herramienta(
 
 // Fase 2: estudiar (solo lectura).
 registrarEstudio({ herramienta, moodle, resolverCurso });
+// Fase 3: organización (solo lectura).
+registrarOrganizacion({ herramienta, moodle, resolverCurso });
 
 // Herramientas que modifican Moodle: solo si el usuario las activa explícitamente.
 if (MODO_ESCRITURA) registrarEscritura({ herramienta, moodle, resolverTarea, resolverCurso });

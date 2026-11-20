@@ -37,6 +37,11 @@ export const FUNCIONES_LECTURA = new Set([
   "mod_quiz_get_attempt_review", // solo intentos ya terminados (se comprueba antes)
   "mod_quiz_get_combined_review_options",
   "core_course_get_updates_since",
+  // Fase 3
+  "core_calendar_get_calendar_events",
+  "core_calendar_get_calendar_export_token",
+  "gradereport_overview_get_course_grades",
+  "core_message_get_conversation_messages", // no marca como leído
 ]);
 
 /** Funciones que modifican Moodle: solo con el modo escritura activado. */

@@ -23,7 +23,7 @@ Las fases van en orden de prioridad.
 - Lectura de Excel (`.xlsx`).
 - `buscar`: un tema en los materiales y foros de un curso.
 
-## Fase 3 — Organización
+## ✅ Fase 3 — Organización (v1.3)
 
 - `calendario`: todos los eventos (también exámenes y clases), con exportación `.ics`.
 - `resumen_notas`: el total de todas las materias en una llamada.

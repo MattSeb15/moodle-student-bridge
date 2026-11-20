@@ -57,6 +57,23 @@ y tus horas libres, y te arma un horario bloque por bloque.
 `novedades` lista los materiales nuevos o actualizados, las tareas modificadas, las notas publicadas
 y los foros con mensajes nuevos, agrupados por curso.
 
+### Tu semana en el calendario
+
+> **Tú:** Muéstrame mi calendario de la próxima semana, con clases y entregas.
+
+> **Tú:** Exporta mis entregas y exámenes a Google Calendar.
+
+`calendario` incluye las **clases** (sesiones de asistencia), entregas y cuestionarios. Puede guardar
+un `.ics` con avisos 1 día y 3 h antes, o darte el **enlace de suscripción oficial de Moodle**, que se
+mantiene actualizado solo.
+
+### ¿Se me pasó algo?
+
+> **Tú:** ¿Qué tengo atrasado? ¿Qué todavía puedo entregar aunque sea tarde?
+
+`trabajos_atrasados` separa lo que **aún puedes entregar**, lo que dejaste **en borrador sin enviar**
+y lo que **ya se perdió**.
+
 ### Lo urgente de hoy
 
 > **Tú:** ¿Hay algo que venza en las próximas 24 horas?
@@ -254,6 +271,8 @@ También puedes **agregar** archivos a los que ya subiste (`modo: agregar`), sie
 > **Tú:** ¿Cuánto necesito en el examen final para llegar a 7?
 
 > **Tú:** Compara mis notas en todas las materias y dime dónde estoy más flojo.
+
+`resumen_notas` trae el total de todas tus materias en una sola llamada, de menor a mayor.
 
 > **Tú:** ¿Ya calificaron mi proyecto? ¿Qué retroalimentación me dejó el profe?
 

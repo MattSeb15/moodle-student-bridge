@@ -37,6 +37,8 @@ The tool names are in Spanish, but Claude understands requests in any language.
 |---|---|
 | `resumen_semanal` | Everything pending and new in one call |
 | `proximos_vencimientos` | Timeline of upcoming (and overdue) deadlines |
+| `calendario` | Full calendar day by day: deadlines, quiz open/close, classes (attendance) and course/site events; .ics export or official subscription link |
+| `trabajos_atrasados` | Overdue work: what you can still submit late, drafts not sent, and what's lost |
 | `listar_cursos` | Courses you're enrolled in |
 | `listar_tareas` | Assignments per course with due dates |
 | `ver_tarea` | Brief, rubrics, attachments, submission status, rules and feedback |
@@ -46,7 +48,9 @@ The tool names are in Spanish, but Claude understands requests in any language.
 | `anuncios` / `ver_discusion` | Teacher announcements and forum discussions |
 | `notificaciones` | The notification bell: new grades, feedback, changes (never marks them as read) |
 | `mensajes` | Messaging conversations |
+| `ver_conversacion` | Read a full messaging conversation (never marks as read) |
 | `calificaciones` | Your gradebook for a course |
+| `resumen_notas` | Total grade of every course in one call, lowest first |
 | `revisar_intento` | Review a finished quiz attempt: your answers, marks and the feedback the teacher allows |
 | `ver_actividad` | Read an activity: pages, books (by chapter), folders, links, labels, files |
 | `novedades` | What changed since N hours ago: new/updated materials, assignments, grades, forums |

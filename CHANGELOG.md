@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.3.0 — 2026-11-20
+
+Organización. / Organization tools.
+
+- `calendario`: día por día con entregas, apertura/cierre de cuestionarios, **clases con asistencia** y
+  eventos del curso, de grupo o institucionales; filtros por tipo; exporta `.ics` (avisos 1 día y 3 h
+  antes) o da el enlace de **suscripción oficial** de Moodle, que se actualiza solo.
+- `resumen_notas`: la nota total de todas las materias en una llamada, de menor a mayor, con puesto
+  si Moodle lo muestra.
+- `trabajos_atrasados`: tareas vencidas que aún se pueden entregar tarde, borradores sin enviar, las
+  que ya no se pueden entregar y cuestionarios cerrados sin intento.
+- `ver_conversacion`: conversación completa por id, nombre o "yo", sin marcarla como leída.
+
 ## 1.2.0 — 2026-11-20
 
 Estudiar mejor. / Study tools.
