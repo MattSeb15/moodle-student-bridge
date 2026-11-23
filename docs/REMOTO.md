@@ -153,6 +153,7 @@ La URL del conector de claude.ai **no cambia**.
 | Exportar `.ics` | guarda el archivo | 🔗 enlace (o `suscripcion=true`, que se actualiza solo) |
 | Entregar archivos | rutas de tu PC o archivos privados | 📤 `preparar_subida` o archivos privados |
 | Modo escritura | `MOODLE_ESCRITURA=1` | además `MOODLE_REMOTO_ESCRITURA=1` |
+| Modo restringido (cuestionarios) | sus tres llaves | además `MOODLE_REMOTO_ESCRITURA=1` y `MOODLE_REMOTO_RESTRINGIDO=1` |
 
 ## Seguridad
 
@@ -183,3 +184,4 @@ La URL del conector de claude.ai **no cambia**.
 | `RENDER_API_KEY` | Para guardar en Render el token renovado desde la página Conectar Moodle |
 | `MOODLE_DATOS` | Carpeta persistente para guardar el token renovado (Docker con volumen) |
 | `MOODLE_REMOTO_ESCRITURA` | `1` para permitir escritura en remoto (además de `MOODLE_ESCRITURA=1`) |
+| `MOODLE_REMOTO_RESTRINGIDO` | `1` para permitir el modo restringido en remoto (además de sus tres llaves y la escritura remota) |

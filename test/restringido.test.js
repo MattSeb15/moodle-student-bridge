@@ -36,7 +36,9 @@ test("restringidoActivo: hacen falta las tres llaves y nunca en remoto", () => {
   assert.equal(restringidoActivo({ ...ok, MOODLE_ACEPTO_RESPONSABILIDAD: "" }), false);
   assert.equal(restringidoActivo({ ...ok, MOODLE_ESCRITURA: "0" }), false);
   assert.equal(restringidoActivo({ ...ok, MOODLE_MODO_RESTRINGIDO: "0" }), false);
-  assert.equal(restringidoActivo(ok, { remoto: true }), false);
+  assert.equal(restringidoActivo(ok, { remoto: true }), false, "en remoto no basta con las tres llaves");
+  assert.equal(restringidoActivo({ ...ok, MOODLE_REMOTO_RESTRINGIDO: "1" }, { remoto: true }), false, "también exige la escritura remota");
+  assert.equal(restringidoActivo({ ...ok, MOODLE_REMOTO_RESTRINGIDO: "1", MOODLE_REMOTO_ESCRITURA: "1" }, { remoto: true }), true);
 });
 
 test("seguridad: las funciones de intentos solo con el modo restringido", () => {

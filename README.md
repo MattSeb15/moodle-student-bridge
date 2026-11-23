@@ -218,7 +218,7 @@ and never contains the token.
 
 Lets you open a quiz, view its questions, **mark the answer you say** and submit it. **Off by default**, with
 several barriers: three keys (`MOODLE_MODO_RESTRINGIDO=1`, `MOODLE_ESCRITURA=1`,
-`MOODLE_ACEPTO_RESPONSABILIDAD=si`), **local mode only**, the AI is instructed never to suggest or explain
+`MOODLE_ACEPTO_RESPONSABILIDAD=si`; on the remote server also `MOODLE_REMOTO_ESCRITURA=1` and `MOODLE_REMOTO_RESTRINGIDO=1`), the AI is instructed never to suggest or explain
 answers during an attempt, Safe Exam Browser / secure window quizzes are blocked, only the teacher-given
 password can be used, and starting or submitting an attempt needs a confirmation code. Status: **beta**.
 
@@ -262,7 +262,7 @@ own server with `NTFY_SERVER` and `NTFY_TOKEN`.
 | `MOODLE_DESCARGAS` | Download folder (default `~/Downloads/moodle-student-bridge`) |
 | `MOODLE_ESCRITURA` | `1` to enable write mode (off by default) |
 | `MOODLE_ANONIMO` | `1` to show classmates as aliases |
-| `MOODLE_MODO_RESTRINGIDO`, `MOODLE_ACEPTO_RESPONSABILIDAD` | Restricted quiz mode (`1` and `si`, plus `MOODLE_ESCRITURA=1`); local only |
+| `MOODLE_MODO_RESTRINGIDO`, `MOODLE_ACEPTO_RESPONSABILIDAD` | Restricted quiz mode (`1` and `si`, plus `MOODLE_ESCRITURA=1`); remotely also `MOODLE_REMOTO_RESTRINGIDO=1` |
 | `MOODLE_URL_<X>`, `MOODLE_TOKEN_<X>`, `MOODLE_NOMBRE_<X>`, `MOODLE_SITIO` | Extra Moodle sites and the one active at start |
 | `RECORDAR_ASISTENCIA` | `0` to turn off class reminders |
 | `MOODLE_HISTORIAL` | Write-action log file |

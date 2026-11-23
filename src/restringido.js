@@ -3,7 +3,7 @@
 // Existe SOLO para pruebas y para demostrar lo que el MCP es capaz de hacer. Desactivado por defecto.
 // Barreras:
 //  - Triple llave: MOODLE_MODO_RESTRINGIDO=1 + MOODLE_ESCRITURA=1 + MOODLE_ACEPTO_RESPONSABILIDAD=si.
-//  - Solo en modo local (nunca en el servidor remoto).
+//  - En el servidor remoto exige además MOODLE_REMOTO_RESTRINGIDO=1 y MOODLE_REMOTO_ESCRITURA=1.
 //  - La IA no resuelve: marca exactamente la respuesta que el estudiante indique. Las instrucciones del
 //    servidor y cada salida le prohíben sugerir, elegir o explicar respuestas durante un intento.
 //  - No se esquiva nada: Safe Exam Browser / ventana segura → bloqueado; contraseña → solo la que dio
@@ -24,7 +24,9 @@ const NO_RESOLVER =
 
 /** ¿Está activado el modo restringido con sus tres llaves? */
 export function restringidoActivo(env = process.env, { remoto = false } = {}) {
-  return env.MOODLE_MODO_RESTRINGIDO === "1" && ["1", "true"].includes(env.MOODLE_ESCRITURA ?? "") && (env.MOODLE_ACEPTO_RESPONSABILIDAD ?? "").toLowerCase() === "si" && !remoto;
+  const base = env.MOODLE_MODO_RESTRINGIDO === "1" && ["1", "true"].includes(env.MOODLE_ESCRITURA ?? "") && (env.MOODLE_ACEPTO_RESPONSABILIDAD ?? "").toLowerCase() === "si";
+  // En remoto, una llave más (igual que la escritura): nadie lo tiene activo en la nube por accidente.
+  return base && (!remoto || (env.MOODLE_REMOTO_RESTRINGIDO === "1" && ["1", "true"].includes(env.MOODLE_REMOTO_ESCRITURA ?? "")));
 }
 
 /** Reglas de acceso que este modo nunca intenta esquivar. */

@@ -39,7 +39,7 @@ if (MODO_RESTRINGIDO) console.error(`\n${AVISO}\n`);
 else if (process.env.MOODLE_MODO_RESTRINGIDO === "1")
   console.error(
     MODO_REMOTO
-      ? "Modo restringido ignorado: no está disponible en el servidor remoto."
+      ? "Modo restringido NO activado en remoto: requiere MOODLE_ESCRITURA=1, MOODLE_REMOTO_ESCRITURA=1, MOODLE_ACEPTO_RESPONSABILIDAD=si y MOODLE_REMOTO_RESTRINGIDO=1."
       : "Modo restringido NO activado: requiere también MOODLE_ESCRITURA=1 y MOODLE_ACEPTO_RESPONSABILIDAD=si (lee el aviso en docs/ROADMAP.md).",
   );
 
@@ -81,7 +81,7 @@ const anonimo = new Anonimizador({
 });
 sitios.alCambiar.push(() => (anonimo.listoHasta = 0));
 
-const INFO_SERVIDOR = { name: "moodle-student-bridge", version: "1.9.1" };
+const INFO_SERVIDOR = { name: "moodle-student-bridge", version: "1.9.2" };
 const OPCIONES_SERVIDOR = {
     instructions:
       "Herramientas para el Moodle del estudiante. Las de lectura se pueden usar libremente. " +

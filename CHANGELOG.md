@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.9.2 — 2026-11-23
+
+- El modo restringido (cuestionarios) también puede usarse en el servidor remoto, con una llave más:
+  `MOODLE_REMOTO_RESTRINGIDO=1` (y la escritura remota `MOODLE_REMOTO_ESCRITURA=1`), además de sus
+  tres llaves. Las demás protecciones no cambian.
+
 ## 1.9.1 — 2026-11-20
 
 - Guía [docs/CLIENTES.md](docs/CLIENTES.md) para usarlo con otros clientes MCP: Gemini CLI, ChatGPT,

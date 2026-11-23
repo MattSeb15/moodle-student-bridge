@@ -209,7 +209,7 @@ Permite abrir un cuestionario, ver sus preguntas, **marcar la respuesta que tú 
 
 - **Triple llave:** `MOODLE_MODO_RESTRINGIDO=1` + `MOODLE_ESCRITURA=1` + `MOODLE_ACEPTO_RESPONSABILIDAD=si`.
   No se puede activar desde el formulario de Claude Desktop.
-- **Solo en modo local**, nunca en el servidor remoto.
+- **En el servidor remoto** exige además `MOODLE_REMOTO_ESCRITURA=1` y `MOODLE_REMOTO_RESTRINGIDO=1`.
 - **La IA no resuelve:** las instrucciones del servidor y cada respuesta le prohíben sugerir, elegir, razonar
   o explicar respuestas durante un intento. Solo marca lo que indiques literalmente.
 - **No se esquiva nada:** si el cuestionario exige Safe Exam Browser o ventana segura, se bloquea; la
@@ -265,7 +265,7 @@ usa tu propio servidor con `NTFY_SERVER` y `NTFY_TOKEN`.
 | `RECORDAR_HORAS`, `INTERVALO_MIN` | Cuándo avisar (por defecto `24,3` y `60`) |
 | `MOODLE_ESCRITURA` | `1` para activar el modo escritura (por defecto desactivado) |
 | `MOODLE_ANONIMO` | `1` para mostrar a los compañeros como alias |
-| `MOODLE_MODO_RESTRINGIDO`, `MOODLE_ACEPTO_RESPONSABILIDAD` | Modo restringido de cuestionarios (`1` y `si`, además de `MOODLE_ESCRITURA=1`); solo local |
+| `MOODLE_MODO_RESTRINGIDO`, `MOODLE_ACEPTO_RESPONSABILIDAD` | Modo restringido de cuestionarios (`1` y `si`, además de `MOODLE_ESCRITURA=1`); en remoto también `MOODLE_REMOTO_RESTRINGIDO=1` |
 | `MOODLE_URL_<X>`, `MOODLE_TOKEN_<X>`, `MOODLE_NOMBRE_<X>`, `MOODLE_SITIO` | Moodle adicionales y el activo al arrancar |
 | `RECORDAR_ASISTENCIA` | `0` para desactivar el aviso de clases |
 | `MOODLE_HISTORIAL` | Archivo del historial de acciones de escritura |

@@ -92,3 +92,19 @@ test("servidor remoto: la escritura exige doble llave y nunca sube archivos loca
     doble.srv.kill();
   }
 });
+
+test("servidor remoto: el modo restringido exige su propia llave en remoto", async () => {
+  const base = { MOODLE_ESCRITURA: "1", MOODLE_REMOTO_ESCRITURA: "1", MOODLE_MODO_RESTRINGIDO: "1", MOODLE_ACEPTO_RESPONSABILIDAD: "si" };
+  for (const [extra, esperado] of [[{}, false], [{ MOODLE_REMOTO_RESTRINGIDO: "1" }, true]]) {
+    const s = await arrancar({ ...base, ...extra });
+    try {
+      const c = new Client({ name: "t", version: "0" });
+      await c.connect(new StreamableHTTPClientTransport(new URL(`${s.base}/mcp/${s.clave}`)));
+      const hay = (await c.listTools()).tools.some((t) => t.name.startsWith("restringido_"));
+      assert.equal(hay, esperado, JSON.stringify(extra));
+      await c.close();
+    } finally {
+      s.srv.kill();
+    }
+  }
+});
