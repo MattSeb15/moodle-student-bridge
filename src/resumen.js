@@ -10,9 +10,18 @@ export function nombreEvento(e) {
     .trim();
 }
 
+/** Enlace a la tarea en modo entrega (el estudiante sube el archivo en Moodle), o null si no es una tarea. */
+export function enlaceEntregaEvento(e) {
+  if (e.modulename !== "assign" || !/\/mod\/assign\/view\.php\?id=\d+/.test(e.url ?? "") || /action=/.test(e.url)) return null;
+  return `${e.url}&action=editsubmission`;
+}
+
 export function formatearEvento(e) {
   const accion = e.action?.actionable ? ` · pendiente: ${e.action.name}` : "";
-  return `- ${nombreEvento(e)}\n  Curso: ${e.course?.fullname ?? "?"} · Tipo: ${e.modulename ?? e.eventtype}\n  Vence: ${fecha(e.timesort)} (${faltan(e.timesort)})${accion}\n  ${e.url}`;
+  const entregar = e.action?.actionable ? enlaceEntregaEvento(e) : null;
+  return `- ${nombreEvento(e)}\n  Curso: ${e.course?.fullname ?? "?"} · Tipo: ${e.modulename ?? e.eventtype}\n  Vence: ${fecha(e.timesort)} (${faltan(e.timesort)})${accion}\n  ${e.url}${
+    entregar ? `\n  📤 Entregar en Moodle: ${entregar}` : ""
+  }`;
 }
 
 /** Un evento sigue "pendiente" si Moodle ofrece una acción (Agregar entrega, Intentar cuestionario…). */

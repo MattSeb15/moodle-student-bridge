@@ -44,7 +44,7 @@ The tool names are in Spanish, but Claude understands requests in any language.
 | `ver_tarea` | Brief, rubrics, attachments, submission status, rules and feedback |
 | `cuestionarios` | Quiz open/close dates, time limit, attempts used and best grade |
 | `ver_curso` | Course sections, resources, files and links |
-| `leer_archivo` | Extracts text from PDF, Word (.docx), PowerPoint (.pptx), Excel (.xlsx) and HTML; returns images |
+| `leer_archivo` | Reads PDFs page by page (**scanned** pages go as images for the AI to read), Word as Markdown with tables, PowerPoint, Excel as tables, HTML and images |
 | `anuncios` / `ver_discusion` | Teacher announcements and forum discussions |
 | `notificaciones` | The notification bell: new grades, feedback, changes (never marks them as read) |
 | `mensajes` | Messaging conversations |
@@ -126,6 +126,9 @@ It's a standard MCP server: it also works with **Gemini CLI, ChatGPT, VS Code Co
 LM Studio, Open WebUI / Ollama, Codex CLI** and others. Setup for each one (Spanish):
 [docs/CLIENTES.md](docs/CLIENTES.md). Claude remains the primary, most tested client.
 
+Each university enables different functions: the Bridge hides only what your Moodle doesn't support.
+Tested schools and how to report yours (Spanish): [docs/COMPATIBILIDAD.md](docs/COMPATIBILIDAD.md).
+
 
 **Claude Desktop (easiest):** download `moodle-student-bridge.mcpb` from the
 [latest release](https://github.com/MattSeb15/moodle-student-bridge/releases/latest), double-click it
@@ -163,8 +166,8 @@ npm run remoto                                   # + a tunnel, or deploy the Doc
 
 When the token expires, ask Claude to *"connect Moodle"* and renew it from a page on your server (Microsoft
 or Google sign-in supported). Connector URL: `https://your-domain/mcp/<MOODLE_REMOTO_CLAVE>`. Your Moodle token stays on your server.
-Files work through **temporary links in the chat**: downloads (single files or a ZIP) and an upload
-page for submissions from your phone. Read-only by default; in remote mode, write mode needs **both**
+Downloads work through **temporary links in the chat** (single files or a ZIP). To submit, Claude gives
+you the assignment's 📤 link in Moodle, opened ready for you to upload your file. Read-only by default; in remote mode, write mode needs **both**
 `MOODLE_ESCRITURA=1` and `MOODLE_REMOTO_ESCRITURA=1`. Full guide (Spanish): [docs/REMOTO.md](docs/REMOTO.md).
 
 ## Write mode (optional)
@@ -174,8 +177,7 @@ your Moodle:
 
 | Tool | Prepares |
 |---|---|
-| `preparar_entrega` | Submit or **edit** an assignment: local files, a phone upload (`subida`), private files (`privados`) and/or online text; `reemplazar` (replace) or `agregar` (add) |
-| `preparar_subida` | Remote mode: temporary upload page for your phone, with the assignment's rules |
+| `preparar_entrega` | Submit or **edit** an assignment: local files, private files (`privados`) and/or online text; `reemplazar` (replace) or `agregar` (add). In remote mode, files are uploaded in Moodle through the 📤 link from `ver_tarea` |
 | `preparar_borrado_entrega` | **Delete** your submission |
 | `preparar_mensaje` | Private message (`"yo"` = your personal notes, a conversation id or a name) |
 | `preparar_publicacion_foro` | Reply to a discussion or start a new one |
@@ -261,6 +263,8 @@ own server with `NTFY_SERVER` and `NTFY_TOKEN`.
 | `MOODLE_URL`, `MOODLE_TOKEN` | Required |
 | `MOODLE_TZ` | Time zone for dates (defaults to the system's) |
 | `MOODLE_DESCARGAS` | Download folder (default `~/Downloads/moodle-student-bridge`) |
+| `MOODLE_PAGINAS_POR_LECTURA` | Pages of a scanned PDF sent as images per call (default `5`, max `20`) |
+| `MOODLE_OCULTAR_NO_SOPORTADAS` | `0` to also show tools your Moodle doesn't support (hidden by default) |
 | `MOODLE_ESCRITURA` | `1` to enable write mode (off by default) |
 | `MOODLE_ANONIMO` | `1` to show classmates as aliases |
 | `MOODLE_MODO_RESTRINGIDO`, `MOODLE_ACEPTO_RESPONSABILIDAD` | Restricted quiz mode (`1` and `si`, plus `MOODLE_ESCRITURA=1`); remotely also `MOODLE_REMOTO_RESTRINGIDO=1` |

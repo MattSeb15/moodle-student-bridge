@@ -1,17 +1,15 @@
-// Enlaces temporales del modo remoto: descargas (archivo, ZIP, .ics) y páginas de subida.
+// Enlaces temporales del modo remoto: descargas (archivo, ZIP, .ics) y la página "Conectar Moodle".
 //
 // - Cada enlace tiene un identificador aleatorio de 144 bits (imposible de adivinar), caduca y tiene
 //   un número máximo de usos. El token de Moodle NUNCA aparece en el enlace: el servidor descarga de
 //   Moodle y entrega el archivo.
-// - Las subidas se guardan en memoria con límites de tamaño y se borran al usarse o al caducar.
+// - Las entregas NO pasan por aquí: el estudiante sube su archivo en la propia página de Moodle.
 
 import { randomBytes } from "node:crypto";
 import { MoodleError } from "./moodle.js";
 
 export const DESCARGA_TTL_MS = 15 * 60_000;
-export const SUBIDA_TTL_MS = 30 * 60_000;
 const MAX_ENLACES = 500;
-export const MAX_MEMORIA_SUBIDAS = 120 * 1048576; // 120 MB entre todas las subidas pendientes
 
 export const nuevoId = () => randomBytes(18).toString("base64url");
 
@@ -73,12 +71,6 @@ export class Enlaces {
     return e;
   }
 
-  /** Página de subida con las reglas de la tarea (tipos, tamaño, cantidad). */
-  subida(reglas, { ttl = SUBIDA_TTL_MS } = {}) {
-    const id = this._guardar({ clase: "subida", reglas, archivos: [], usos: 1, expira: this.ahora() + ttl });
-    return { id, url: `${this.baseUrl()}/subir/${id}`, expira: this.ahora() + ttl };
-  }
-
   /** Enlace de un solo uso a la página "Conectar Moodle" (renovar el token). */
   conectar(datos, { ttl = DESCARGA_TTL_MS } = {}) {
     const id = this._guardar({ clase: "conectar", ...datos, usos: 1, expira: this.ahora() + ttl });
@@ -89,34 +81,6 @@ export class Enlaces {
     this.limpiar();
     const e = this.mapa.get(id);
     return e?.clase === "conectar" ? e : null;
-  }
-
-  verSubida(id) {
-    this.limpiar();
-    const e = this.mapa.get(id);
-    return e?.clase === "subida" ? e : null;
-  }
-
-  memoriaSubidas() {
-    let total = 0;
-    for (const e of this.mapa.values()) if (e.clase === "subida") total += e.archivos.reduce((s, f) => s + f.datos.length, 0);
-    return total;
-  }
-
-  /** Archivos recibidos en una subida (para preparar_entrega). */
-  archivosDe(id) {
-    const e = this.verSubida(id);
-    if (!e) throw new MoodleError("La subida no existe o caducó (30 min). Crea otra con preparar_subida.", "subida");
-    if (!e.archivos.length) throw new MoodleError("Todavía no subiste ningún archivo en ese enlace. Ábrelo y elige el archivo.", "subida");
-    return e.archivos;
-  }
-
-  /** La subida más reciente con archivos (cuando el usuario dice "ya lo subí"). */
-  ultimaSubidaConArchivos() {
-    this.limpiar();
-    let ultima = null;
-    for (const [id, e] of this.mapa) if (e.clase === "subida" && e.archivos.length && (!ultima || e.recibido > ultima.e.recibido)) ultima = { id, e };
-    return ultima?.id ?? null;
   }
 
   borrar(id) {

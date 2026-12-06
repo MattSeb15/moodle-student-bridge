@@ -1,6 +1,6 @@
 {
   "name": "moodle-student-bridge",
-  "version": "1.10.0",
+  "version": "1.10.1",
   "description": "MCP bridge for students: connect Claude, Gemini, ChatGPT or any MCP client to your Moodle courses, assignments, quizzes, files and grades using your own mobile-app token — no admin-issued API token needed.",
   "keywords": [
     "attendance",
@@ -50,8 +50,11 @@
   },
   "license": "MIT",
   "dependencies": {
+    "@joplin/turndown-plugin-gfm": "^1.0.71",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "fflate": "^0.8.3",
+    "mammoth": "^1.13.1",
+    "turndown": "^7.2.5",
     "unpdf": "^2.2.3",
     "zod": "^4.6.7"
   },

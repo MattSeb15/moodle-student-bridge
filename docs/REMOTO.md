@@ -58,7 +58,7 @@ fijo, usa un túnel con nombre de Cloudflare o la opción B.
 4. Tu conector: `https://<nombre>.onrender.com/mcp/<MOODLE_REMOTO_CLAVE>`.
 
 > El plan gratuito de Render "duerme" el servicio tras ~15 minutos sin uso: la primera pregunta después
-> puede tardar unos 30–60 s mientras despierta. Los enlaces y subidas pendientes se pierden al dormir.
+> puede tardar unos 30–60 s mientras despierta. Los enlaces de descarga pendientes se pierden al dormir.
 
 ### Opción C — Otra nube con Docker
 
@@ -91,8 +91,8 @@ El contenedor corre sin root, expone `/salud` para los chequeos y escucha en el 
 
 ## Archivos desde el celular
 
-El servidor no puede ver los archivos de tu celular ni guardar cosas en él, así que en remoto los
-archivos van por **enlaces temporales** que Claude te muestra en el chat. Necesitas configurar
+El servidor no puede ver los archivos de tu celular ni guardar cosas en él: en remoto las descargas van
+por **enlaces temporales** que Claude te muestra en el chat, y las entregas se suben en Moodle. Necesitas configurar
 `MOODLE_REMOTO_URL_PUBLICA` con la dirección https de tu servidor.
 
 **Descargar** (`descargar_materiales`, `leer_archivo`, calendario `.ics`):
@@ -105,13 +105,16 @@ servidor ni aparece en el enlace. Los enlaces son de **un solo uso** y caducan a
 
 **Entregar** (modo escritura en remoto):
 
-1. *"Quiero entregar mi informe en el proyecto de Física"* → Claude usa `preparar_subida` y te da un
-   enlace 📤 a una página con las reglas de la tarea (tipos, tamaño y cantidad).
-2. Eliges el archivo en el celular. La página **rechaza en el momento** lo que no cumple. Subir **no**
-   entrega nada.
-3. Le dices *"ya lo subí"*: Claude prepara la entrega con lo subido, te muestra la vista previa con
-   todos los avisos y solo entrega si confirmas.
-4. Tras entregar, o a los **30 minutos**, el archivo se borra del servidor.
+1. *"Quiero entregar mi informe en el proyecto de Física"* → Claude te da el enlace 📤 de la tarea en
+   Moodle, abierta en modo entrega (`…/mod/assign/view.php?id=…&action=editsubmission`).
+2. Lo abres, inicias sesión si hace falta (Microsoft, Google o usuario y contraseña, como siempre) y
+   subes el archivo **en Moodle**. Moodle aplica sus propias reglas: tipos, tamaño, cantidad y
+   declaración de entrega.
+3. Tu archivo nunca pasa por el servidor del Bridge. Después puedes pedirle a Claude *"revisa mi
+   entrega"* (`ver_tarea`) para confirmar que quedó.
+
+El texto en línea sí se puede entregar desde el chat (`preparar_entrega` con `texto`), con vista previa
+y confirmación.
 
 **Alternativa — "Mis archivos privados" de Moodle:** si tu Moodle los tiene, sube el archivo desde la
 app oficial de Moodle (Archivos privados) y pide *"entrega el archivo X de mis archivos privados"*
@@ -151,7 +154,7 @@ La URL del conector de claude.ai **no cambia**.
 | `descargar_materiales` | guarda en Descargas | 🔗 enlace a ZIP y a cada archivo |
 | `leer_archivo` | texto + guarda en Descargas | texto + 🔗 enlace al original |
 | Exportar `.ics` | guarda el archivo | 🔗 enlace (o `suscripcion=true`, que se actualiza solo) |
-| Entregar archivos | rutas de tu PC o archivos privados | 📤 `preparar_subida` o archivos privados |
+| Entregar archivos | rutas de tu PC o archivos privados | 📤 enlace de entrega en Moodle o archivos privados |
 | Modo escritura | `MOODLE_ESCRITURA=1` | además `MOODLE_REMOTO_ESCRITURA=1` |
 | Modo restringido (cuestionarios) | sus tres llaves | además `MOODLE_REMOTO_ESCRITURA=1` y `MOODLE_REMOTO_RESTRINGIDO=1` |
 
@@ -164,10 +167,9 @@ La URL del conector de claude.ai **no cambia**.
 - Límite de 120 peticiones por minuto por IP (`MOODLE_REMOTO_LIMITE`) y 1 MB por petición.
 - Las sesiones caducan tras 30 minutos sin uso.
 - Los registros nunca muestran la clave (salvo una temporal) ni el contenido de las peticiones.
-- Enlaces de archivos: identificador aleatorio de 144 bits, de un solo uso, caducan (15 min las
-  descargas, 30 min las subidas), páginas sin JavaScript con CSP estricta, solo archivos de tu propio
-  Moodle, subidas limitadas en tamaño (y 120 MB en total) y borradas tras usarse. No compartas los
-  enlaces mientras estén vigentes.
+- Enlaces de descarga: identificador aleatorio de 144 bits, de un solo uso, caducan a los 15 min, solo
+  archivos de tu propio Moodle. No compartas los enlaces mientras estén vigentes.
+- El servidor no recibe archivos: las entregas se suben directamente en Moodle.
 - Si se filtra la URL: cambia `MOODLE_REMOTO_CLAVE`, reinicia y actualiza el conector. Si crees que
   también se expuso tu token de Moodle, regénéralo.
 

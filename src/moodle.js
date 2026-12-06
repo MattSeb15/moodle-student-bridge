@@ -71,12 +71,19 @@ export class Moodle {
     if (!res.ok) throw new MoodleError(`HTTP ${res.status} al llamar ${funcion}`, "http");
     const datos = await res.json();
     if (datos && typeof datos === "object" && "exception" in datos) {
-      throw new MoodleError(limpiarSecretos(`${funcion}: ${datos.message} (${datos.errorcode})`, [this.token]), datos.errorcode);
+      const e = new MoodleError(limpiarSecretos(`${funcion}: ${datos.message} (${datos.errorcode})`, [this.token]), datos.errorcode);
+      e.funcion = funcion;
+      throw e;
     }
     return datos;
   }
 
-  /** Igual que llamar() pero guarda el resultado unos minutos. */
+  /**
+   * Igual que llamar() pero guarda el resultado unos minutos, en memoria y por usuario (cada token tiene
+   * su propia instancia). Solo se usa para datos que cambian poco: cursos, estructura del curso, foros,
+   * definición de tareas y cuestionarios, participantes y grupos. Notas, entregas, mensajes y
+   * notificaciones se piden siempre en vivo. Se vacía después de cualquier acción de escritura.
+   */
   async llamarCache(funcion, params = {}, ttlMs = 5 * 60_000) {
     const clave = funcion + JSON.stringify(params);
     const hit = this._cache.get(clave);
@@ -84,6 +91,10 @@ export class Moodle {
     const valor = await this.llamar(funcion, params);
     this._cache.set(clave, { valor, expira: Date.now() + ttlMs });
     return valor;
+  }
+
+  limpiarCache() {
+    this._cache.clear();
   }
 
   async sitio() {
@@ -184,6 +195,11 @@ export class Moodle {
   async gruposDelCurso(courseid) {
     const r = await this.llamarCache("core_group_get_groups_for_selector", { courseid }).catch(() => ({ groups: [] }));
     return r.groups.filter((g) => Number(g.id) > 0).map((g) => ({ id: Number(g.id), name: g.name }));
+  }
+
+  /** Página de la tarea en Moodle abierta en modo "agregar/editar entrega": el estudiante sube ahí su archivo. */
+  enlaceEntrega(cmid) {
+    return `${this.url}/mod/assign/view.php?id=${cmid}&action=editsubmission`;
   }
 
   /** URL de archivo con token (pluginfile → webservice/pluginfile). */
@@ -395,7 +411,7 @@ export function textoOffice(datos, nombre = "") {
 const entidadesXml = (s) =>
   s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n)).replace(/&amp;/g, "&");
 
-/** Excel → texto: una tabla por hoja, celdas separadas por " | ". */
+/** Excel → Markdown: una tabla por hoja (la primera fila con datos hace de encabezado). */
 function textoXlsx(zip, maxFilas = 500) {
   const leer = (r) => (zip[r] ? strFromU8(zip[r]) : "");
   const compartidas = [...leer("xl/sharedStrings.xml").matchAll(/<si>([\s\S]*?)<\/si>/g)].map((m) =>
@@ -407,9 +423,12 @@ function textoXlsx(zip, maxFilas = 500) {
     .filter(Boolean)
     .sort((a, b) => a[1] - b[1]);
   const col = (ref) => [...ref.replace(/\d+/g, "")].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1;
+  const celda = (v) => String(v ?? "").replace(/\s*\n\s*/g, " ").replace(/\|/g, "\\|").trim();
   return hojas
     .map(([ruta, n], i) => {
-      const filas = [...leer(ruta).matchAll(/<row[^>]*>([\s\S]*?)<\/row>/g)].slice(0, maxFilas).map((fila) => {
+      const xml = leer(ruta);
+      const todas = [...xml.matchAll(/<row[^>]*>([\s\S]*?)<\/row>/g)];
+      const filas = todas.slice(0, maxFilas).map((fila) => {
         const celdas = [];
         for (const c of fila[1].matchAll(/<c ([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
           const ref = c[1].match(/r="([A-Z]+\d+)"/)?.[1];
@@ -417,11 +436,19 @@ function textoXlsx(zip, maxFilas = 500) {
           const v = c[2]?.match(/<v>([^<]*)<\/v>/)?.[1];
           const inline = c[2]?.match(/<t[^>]*>([^<]*)<\/t>/)?.[1];
           const valor = tipo === "s" ? compartidas[Number(v)] ?? "" : tipo === "inlineStr" ? entidadesXml(inline ?? "") : entidadesXml(v ?? "");
-          celdas[ref ? col(ref) : celdas.length] = valor;
+          celdas[ref ? col(ref) : celdas.length] = celda(valor);
         }
-        return Array.from(celdas, (x) => x ?? "").join(" | ").replace(/( \| )+$/, "");
-      });
-      return `--- Hoja ${nombres[i] ?? n} ---\n${filas.filter((f) => f.trim()).join("\n")}`;
+        return Array.from(celdas, (x) => x ?? "");
+      }).filter((f) => f.some((x) => x));
+      const titulo = `## Hoja: ${nombres[i] ?? n}`;
+      if (!filas.length) return `${titulo}\n\n(vacía)`;
+      // Columnas vacías a la izquierda (tablas que empiezan en B o C) no aportan nada.
+      const desde = Math.min(...filas.map((f) => f.findIndex((x) => x)));
+      const ancho = Math.max(...filas.map((f) => f.length)) - desde;
+      const linea = (f) => `| ${Array.from({ length: ancho }, (_, j) => f[desde + j] ?? "").join(" | ")} |`;
+      const [cab, ...resto] = filas;
+      const extra = todas.length > maxFilas ? `\n\n[Solo las primeras ${maxFilas} filas de ${todas.length}]` : "";
+      return [titulo, "", linea(cab), `|${" --- |".repeat(ancho)}`, ...resto.map(linea)].join("\n") + extra;
     })
     .join("\n\n");
 }
