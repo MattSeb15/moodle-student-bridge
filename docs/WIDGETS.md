@@ -12,6 +12,7 @@ aspecto parecido al de Moodle. Usan la extensión oficial [MCP Apps](https://git
 | `calificaciones` | Informe por categorías plegables y retroalimentación plegada |
 | `resumen_notas` | Todas las materias, de la nota más baja a la más alta |
 | `ver_tarea` | Fechas, enunciado, estado de la entrega y comentario del profesor |
+| `asistencia` | Barra por parcial con la línea del mínimo, faltas que quedan y sesiones abiertas para marcar |
 
 ## Qué clientes los muestran
 

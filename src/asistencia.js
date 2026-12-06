@@ -105,7 +105,9 @@ export function registrarAsistencia({ herramienta, moodle, resolverCurso, confir
     },
     async ({ curso, umbral = 80 }) => {
       const mods = await actividades(curso);
-      if (!mods.length) return "No encontré actividades de asistencia en tus cursos.";
+      const url = (mod) => `${moodle().url}/mod/attendance/view.php?id=${mod.id}`;
+      const datos = { umbral, abiertas: [], materias: [] };
+      if (!mods.length) return { texto: "No encontré actividades de asistencia en tus cursos.", datos };
       const vistas = await Promise.all(mods.map((mod) => vista(mod).then((v) => ({ mod, v })).catch((e) => ({ mod, error: e.message }))));
       const partes = [`# Asistencia (umbral ${umbral} %)`];
       const abiertas = [];
@@ -117,19 +119,30 @@ export function registrarAsistencia({ herramienta, moodle, resolverCurso, confir
       const alertas = [];
       for (const lista of porCurso.values()) {
         partes.push("", `## ${lista[0].mod.curso.fullname}`);
+        const materia = { curso: lista[0].mod.curso.fullname, actividades: [] };
+        datos.materias.push(materia);
         for (const { mod, v, error } of lista) {
+          const act = { nombre: mod.name, url: url(mod), estado: "vacia", mensaje: null };
+          materia.actividades.push(act);
           if (error) {
             partes.push(`- ${mod.name}: (no se pudo leer: ${error})`);
+            act.estado = "error";
+            act.mensaje = `No se pudo leer: ${error}`;
             continue;
           }
-          for (const s of v.sesiones) abiertas.push(`- ${mod.curso.fullname} · ${mod.name} · ${s.cuando} (sesión ${s.sessid})`);
+          for (const s of v.sesiones) {
+            abiertas.push(`- ${mod.curso.fullname} · ${mod.name} · ${s.cuando} (sesión ${s.sessid})`);
+            datos.abiertas.push({ curso: mod.curso.fullname, actividad: mod.name, cuando: s.cuando, url: url(mod) });
+          }
           if (!Object.keys(v.stats).length) {
             partes.push(`- ${mod.name}: sin sesiones registradas todavía`);
+            act.mensaje = "Sin sesiones registradas todavía";
             continue;
           }
           const e = evaluarAsistencia(v.stats, umbral);
           if (e.estado === "vacia") {
             partes.push(`- ${mod.name}: todavía no tiene sesiones`);
+            act.mensaje = "Todavía no tiene sesiones";
             continue;
           }
           const faltas =
@@ -145,6 +158,16 @@ export function registrarAsistencia({ herramienta, moodle, resolverCurso, confir
           partes.push(
             `- ${ICONO[e.estado]} **${mod.name}**: ${v.stats.percentagesessionscompleted ?? "—"} en ${e.registradas} sesiones registradas (de ${e.total}) · máximo posible ${v.stats.maxpossiblepercentage ?? "—"}${faltas ? ` · ${faltas}` : ""}`,
           );
+          Object.assign(act, {
+            estado: e.estado,
+            porcentaje: e.actual,
+            maximo: e.maxPct,
+            registradas: e.registradas,
+            total: e.total,
+            restantes: e.restantes,
+            faltasPermitidas: e.faltasPermitidas,
+            mensaje: faltas || null,
+          });
           if (["riesgo", "perdida", "justo"].includes(e.estado)) alertas.push(`${ICONO[e.estado]} ${mod.curso.fullname} · ${mod.name}: ${faltas || `${v.stats.percentagesessionscompleted} (< ${umbral} %)`}`);
         }
       }
@@ -156,8 +179,9 @@ export function registrarAsistencia({ herramienta, moodle, resolverCurso, confir
         "Notas: \"máximo posible\" supone que asistes a todas las sesiones que quedan; las faltas se calculan suponiendo que valen 0 puntos. " +
           "Moodle no expone el detalle sesión por sesión a la app (los \"?\" de la web); para justificar una ausencia futura escríbele al profesor.",
       );
-      return partes.join("\n");
+      return { texto: partes.join("\n"), datos };
     },
+    { ui: "asistencia" },
   );
 
   if (!escritura || !confirmaciones) return;

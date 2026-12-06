@@ -185,6 +185,7 @@ test("widgets: vencimientos y notas traen widget, datos para él y el texto de s
     assert.equal(uri("resumen_notas"), "ui://moodle-student-bridge/notas.html");
     assert.equal(uri("quien_soy"), undefined, "las demás herramientas siguen sin widget");
     assert.equal(uri("listar_cursos"), "ui://moodle-student-bridge/cursos.html");
+    assert.equal(uri("asistencia"), "ui://moodle-student-bridge/asistencia.html");
 
     const { resources } = await c.listResources();
     for (const u of [uri("proximos_vencimientos"), uri("resumen_notas")]) {

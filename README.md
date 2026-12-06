@@ -67,7 +67,7 @@ Courses and assignments can be referenced by id or by part of their name (`"phys
 
 ## Widgets
 
-In clients that support [MCP Apps](https://github.com/modelcontextprotocol/ext-apps) (Claude, ChatGPT, VS Code…), the timeline, calendar, courses, participants, grades and assignment tools open an interactive, Moodle-like view with a **📤 Submit in Moodle** button. Other clients get the same text as before. See [docs/WIDGETS.md](docs/WIDGETS.md).
+In clients that support [MCP Apps](https://github.com/modelcontextprotocol/ext-apps) (Claude, ChatGPT, VS Code…), the timeline, calendar, courses, participants, grades, attendance and assignment tools open an interactive, Moodle-like view with a **📤 Submit in Moodle** button. Other clients get the same text as before. See [docs/WIDGETS.md](docs/WIDGETS.md).
 
 ## Quick commands
 

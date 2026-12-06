@@ -2,7 +2,7 @@
 
 ## 1.11.0 — 2026-12-06
 
-- **Widgets (MCP Apps):** en los clientes que los muestran (Claude, ChatGPT, VS Code y otros), siete
+- **Widgets (MCP Apps):** en los clientes que los muestran (Claude, ChatGPT, VS Code y otros), ocho
   herramientas abren una vista interactiva con aspecto de Moodle, más fácil de leer:
   - `proximos_vencimientos`: línea de tiempo por día, con la urgencia en color y el botón
     **📤 Entregar en Moodle** en las tareas pendientes (los cuestionarios solo muestran la fecha).
@@ -12,6 +12,8 @@
   - `calificaciones`: informe por categorías plegables, porcentaje en color y retroalimentación plegada.
   - `resumen_notas`: todas las materias, de la nota más baja a la más alta, y el promedio.
   - `ver_tarea`: fechas, enunciado, estado de la entrega y comentario del profesor, como en Moodle.
+  - `asistencia`: una barra por parcial con la línea del mínimo (80 % por defecto), cuántas faltas
+    quedan y, si hay una sesión abierta, el botón para marcarla en Moodle.
 - El texto de siempre no cambia: los clientes sin widgets y el asistente lo siguen recibiendo. El widget
   recibe además los datos (`structuredContent`), que pasan por el mismo filtro que el texto (sin token,
   y con alias en modo anónimo). El widget no hace peticiones de red: CSP vacía, sin dominios externos.

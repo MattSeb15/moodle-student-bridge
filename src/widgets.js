@@ -12,7 +12,7 @@ import { RESOURCE_MIME_TYPE, RESOURCE_URI_META_KEY, registerAppResource } from "
 import { htmlATexto } from "./moodle.js";
 
 export const UI = Object.fromEntries(
-  ["vencimientos", "notas", "cursos", "calendario", "participantes", "calificaciones", "tarea"].map((c) => [c, `ui://moodle-student-bridge/${c}.html`]),
+  ["vencimientos", "notas", "cursos", "calendario", "participantes", "calificaciones", "tarea", "asistencia"].map((c) => [c, `ui://moodle-student-bridge/${c}.html`]),
 );
 
 /** `_meta` de una herramienta con widget (clave nueva y la antigua, para clientes que aún la usan). */
@@ -510,6 +510,52 @@ function pintar() {
 }
 `;
 
+/** Asistencia: una barra por actividad con la línea del umbral y cuántas faltas quedan. */
+const ASISTENCIA = `
+const ESTADO = { ok: ["exito", "Al día"], justo: ["aviso", "Justo"], riesgo: ["peligro", "En riesgo"], perdida: ["peligro", "Perdida"], vacia: ["", "Sin sesiones"], error: ["peligro", "Error"] };
+const pct = (n) => (n == null ? "—" : n.toLocaleString("es", { maximumFractionDigits: 1 }) + " %");
+function barra(a) {
+  if (a.porcentaje == null) return "";
+  const color = a.estado === "ok" ? "var(--exito-fuerte)" : a.estado === "justo" ? "var(--aviso-fuerte)" : "var(--peligro-fuerte)";
+  const max = Math.min(100, a.maximo ?? a.porcentaje), actual = Math.min(100, a.porcentaje);
+  return '<div role="img" aria-label="' + esc("Asistencia " + pct(a.porcentaje) + ", máximo posible " + pct(a.maximo) + ", mínimo " + datos.umbral + " %") +
+    '" style="position:relative;height:12px;border-radius:6px;background:var(--borde);margin:8px 0 4px">' +
+    '<div style="position:absolute;inset:0 auto 0 0;width:' + max + '%;border-radius:6px;background:' + color + ';opacity:.25"></div>' +
+    '<div style="position:absolute;inset:0 auto 0 0;width:' + actual + '%;border-radius:6px;background:' + color + '"></div>' +
+    '<div title="Mínimo ' + datos.umbral + ' %" style="position:absolute;top:-4px;bottom:-4px;left:' + datos.umbral + '%;width:2px;background:var(--texto)"></div></div>' +
+    '<div class="sub" style="position:relative;height:18px"><span style="position:absolute;right:' + (100 - datos.umbral) +
+    '%;transform:translateX(50%);white-space:nowrap">mínimo ' + datos.umbral + " %</span></div>";
+}
+function frase(a) {
+  if (a.estado === "perdida") return "Ya no llegas al " + datos.umbral + " % aunque asistas a todo.";
+  if (a.faltasPermitidas == null) return a.mensaje ?? "";
+  if (a.restantes === 0) return "Ya no quedan sesiones.";
+  if (a.faltasPermitidas < 0 || a.faltasPermitidas === 0) return "No puedes faltar a ninguna de las " + a.restantes + " sesiones que quedan.";
+  return "Te " + (a.faltasPermitidas === 1 ? "queda 1 falta" : "quedan " + a.faltasPermitidas + " faltas") + " de las " + a.restantes + " sesiones que quedan.";
+}
+function pintar() {
+  let html = '<div class="cabecera"><div><h1>Asistencia</h1><div class="sub">Mínimo exigido: ' + datos.umbral + " %</div></div></div>";
+  if (datos.abiertas.length)
+    html += '<div class="panel" style="background:var(--info);margin-bottom:12px"><strong>📍 Puedes marcar asistencia ahora</strong>' +
+      datos.abiertas.map((s) => '<div class="fila" style="justify-content:space-between;margin-top:8px"><div>' + esc(s.actividad) + '<div class="sub">' + esc(s.curso) + " · " + esc(s.cuando) +
+        "</div></div>" + boton(s.url, "Marcar en Moodle", true) + "</div>").join("") + "</div>";
+  if (!datos.materias.length) { raiz.innerHTML = html + '<div class="panel vacio">No encontré actividades de asistencia en tus cursos.</div>'; return; }
+  for (const m of datos.materias) {
+    html += "<h2>" + esc(m.curso) + '</h2><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px">';
+    for (const a of m.actividades) {
+      const [clase, texto] = ESTADO[a.estado] ?? ["", a.estado];
+      html += '<div class="panel"><div class="fila" style="justify-content:space-between;align-items:flex-start"><div>' + enlace(a.url, a.nombre) + "</div>" +
+        '<span class="pastilla ' + clase + '">' + esc(texto) + "</span></div>" +
+        (a.porcentaje != null ? '<div style="font-size:24px;font-weight:700;margin-top:6px">' + pct(a.porcentaje) + "</div>" + barra(a) +
+          '<div class="sub">' + a.registradas + " de " + a.total + " sesiones registradas · máximo posible " + pct(a.maximo) + "</div>" : "") +
+        '<div style="margin-top:6px">' + esc(frase(a)) + "</div></div>";
+    }
+    html += "</div>";
+  }
+  raiz.innerHTML = html + '<p class="sub">El máximo posible supone que asistes a todas las sesiones que quedan; cada falta se cuenta como 0 puntos.</p>';
+}
+`;
+
 function pagina(titulo, codigo) {
   return `<!doctype html>
 <html lang="es">
@@ -538,6 +584,7 @@ const PAGINAS = {
   participantes: ["Participantes", PARTICIPANTES],
   calificaciones: ["Calificaciones", CALIFICACIONES],
   tarea: ["Tarea", TAREA],
+  asistencia: ["Asistencia", ASISTENCIA],
 };
 
 const cache = new Map();

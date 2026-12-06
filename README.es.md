@@ -54,7 +54,7 @@ un plan según la rúbrica"*, *"Lee el PDF de Leyes de Kepler y resúmelo"*, *"�
 
 ## Widgets
 
-En los clientes que soportan [MCP Apps](https://github.com/modelcontextprotocol/ext-apps) (Claude, ChatGPT, VS Code…), la línea de tiempo, el calendario, los cursos, los participantes, las calificaciones y la tarea se abren en una vista interactiva parecida a Moodle, con el botón **📤 Entregar en Moodle**. Los demás clientes reciben el mismo texto de siempre. Ver [docs/WIDGETS.md](docs/WIDGETS.md).
+En los clientes que soportan [MCP Apps](https://github.com/modelcontextprotocol/ext-apps) (Claude, ChatGPT, VS Code…), la línea de tiempo, el calendario, los cursos, los participantes, las calificaciones, la asistencia y la tarea se abren en una vista interactiva parecida a Moodle, con el botón **📤 Entregar en Moodle**. Los demás clientes reciben el mismo texto de siempre. Ver [docs/WIDGETS.md](docs/WIDGETS.md).
 
 ## Comandos rápidos
 
