@@ -65,5 +65,21 @@ Node.js 20.12+ is required. No build step: plain ES modules in `src/`.
 
 1. Update `version` in `package.json`, `manifest.json` and `src/index.js`, and add an entry to `CHANGELOG.md`.
 2. `git tag vX.Y.Z && git push --tags`: the Release workflow runs the tests, builds the `.mcpb` from a
-   clean checkout and attaches it to a GitHub Release.
-3. `npm publish`.
+   clean checkout, publishes the package to npm with
+   [provenance](https://docs.npmjs.com/generating-provenance-statements) and attaches the `.mcpb`
+   to a GitHub Release. npm is published first, so a failed publish never leaves a GitHub Release
+   without its npm version. Re-running the job skips npm if that version is already there.
+
+### `NPM_TOKEN` secret
+
+The npm step needs a repository secret named `NPM_TOKEN` (Settings → Secrets and variables →
+Actions → New repository secret):
+
+1. On npmjs.com: avatar → Access Tokens → Generate New Token → **Granular Access Token**.
+2. Packages and scopes: **Read and write**, only for `moodle-student-bridge`.
+3. Tick **Bypass two-factor authentication** (CI cannot type a 2FA code).
+4. Pick an expiration and set a reminder: npm caps write tokens at 90 days, and an expired token
+   makes the npm step fail (the GitHub Release is then not created; renew the secret and re-run).
+
+Without the secret (for example in a fork) the step is skipped with a warning and the Release is
+still created; publish by hand with `npm publish --provenance` from a clean checkout of the tag.
