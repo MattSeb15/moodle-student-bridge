@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.9.3 — 2026-12-06
+
+- Seguridad: `cross-spawn` 7.1.2 (corrige GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh y
+  GHSA-w3gc-668g-rf8f) y `unpdf` 2.2.3, que ya no exige Node 24 (vuelve a funcionar con Node ≥ 20.12).
+- Las versiones se publican en npm automáticamente al crear el tag, con Trusted Publishing y
+  provenance, así que npm ya no se queda atrás de las releases de GitHub.
+
 ## 1.9.2 — 2026-11-23
 
 - El modo restringido (cuestionarios) también puede usarse en el servidor remoto, con una llave más:
