@@ -69,8 +69,11 @@ Diseño:
   > ⚠ Usar herramientas de IA en evaluaciones puede violar el reglamento de tu institución y tener
   > consecuencias académicas graves. Este modo existe solo para pruebas y demostraciones. Su uso es
   > responsabilidad total y exclusiva del estudiante; los autores no se hacen responsables.
-- **La IA no resuelve.** Solo muestra las preguntas y marca exactamente la respuesta que diga el
-  estudiante. Las instrucciones del servidor le prohíben sugerir, elegir o razonar respuestas.
+- **La IA no resuelve (modo ciego, v1.10).** Nunca recibe el enunciado ni el texto de las opciones; solo
+  la estructura del intento. Marca exactamente la letra que diga el estudiante. Las instrucciones del
+  servidor le prohíben pedir que se las copien o responderlas. Riesgos aceptados en cada intento.
+  Detalle en [MODO_RESTRINGIDO.md](MODO_RESTRINGIDO.md).
+- **Futuro:** disponible solo para ciertos usuarios cuando exista el plan premium.
 - **Confirmación en dos pasos** para iniciar un intento (consume intentos, arranca el temporizador) y
   para enviarlo (definitivo, con aviso de preguntas sin responder).
 - Comprobaciones: intentos restantes, tiempo límite, contraseña o red restringida (no se esquivan),

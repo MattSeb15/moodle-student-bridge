@@ -40,7 +40,7 @@ else if (process.env.MOODLE_MODO_RESTRINGIDO === "1")
   console.error(
     MODO_REMOTO
       ? "Modo restringido NO activado en remoto: requiere MOODLE_ESCRITURA=1, MOODLE_REMOTO_ESCRITURA=1, MOODLE_ACEPTO_RESPONSABILIDAD=si y MOODLE_REMOTO_RESTRINGIDO=1."
-      : "Modo restringido NO activado: requiere también MOODLE_ESCRITURA=1 y MOODLE_ACEPTO_RESPONSABILIDAD=si (lee el aviso en docs/ROADMAP.md).",
+      : "Modo restringido NO activado: requiere también MOODLE_ESCRITURA=1 y MOODLE_ACEPTO_RESPONSABILIDAD=si (lee los riesgos en docs/MODO_RESTRINGIDO.md).",
   );
 
 const sitios = new Sitios(leerSitios(), { escritura: MODO_ESCRITURA, restringido: MODO_RESTRINGIDO, inicial: process.env.MOODLE_SITIO });
@@ -94,7 +94,7 @@ const OPCIONES_SERVIDOR = {
         : "") +
       (MODO_REMOTO ? " Servidor remoto: no tiene acceso a los archivos del dispositivo del usuario." : "") +
       (MODO_RESTRINGIDO
-        ? " MODO RESTRINGIDO activo (herramientas restringido_*): durante un intento de cuestionario NUNCA sugieras, elijas, razones ni expliques respuestas ni des pistas; marca solo la respuesta que el usuario indique literalmente. Si te pide resolverlo, niégate y recuérdale el reglamento académico."
+        ? " MODO RESTRINGIDO activo (herramientas restringido_*, solo para desarrollo y demostración): los intentos van en MODO CIEGO, tú no recibes las preguntas. NUNCA pidas al usuario que te las copie; si las pega o las describe durante un intento, no sugieras, elijas, razones ni expliques respuestas ni des pistas. Marca solo la letra o el texto que el usuario indique literalmente. Antes de iniciar un intento muéstrale los riesgos completos y no pases acepto_riesgos=true sin su aceptación expresa. Si te pide resolverlo, niégate y recuérdale el reglamento académico."
         : ""),
 };
 

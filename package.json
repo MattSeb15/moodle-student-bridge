@@ -28,6 +28,7 @@
   },
   "files": [
     "src",
+    "!src/probar.js",
     "manifest.json",
     "README.md",
     "README.es.md",

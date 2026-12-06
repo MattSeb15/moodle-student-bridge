@@ -1,5 +1,17 @@
 # Changelog
 
+## Sin publicar
+
+- Modo restringido endurecido, solo para desarrollo y demostración:
+  - **Modo ciego:** el asistente ya no recibe el enunciado ni el texto de las opciones de un intento en
+    curso; solo números, tipos, letras y qué está marcado. El estudiante lee las preguntas en Moodle
+    (enlace incluido) y dice la letra.
+  - Sin coincidencias parciales y sin opciones en los mensajes de error; al marcar solo se repite la letra.
+  - `restringido_preparar_intento` exige `acepto_riesgos=true` tras mostrar los riesgos completos.
+  - Nueva guía [docs/MODO_RESTRINGIDO.md](docs/MODO_RESTRINGIDO.md) con el propósito, los usos aceptables
+    y los riesgos.
+- Workflows con permisos mínimos (`contents: read`) y `src/probar.js` fuera del paquete npm.
+
 ## 1.9.3 — 2026-12-06
 
 - Seguridad: `cross-spawn` 7.1.2 (corrige GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh y

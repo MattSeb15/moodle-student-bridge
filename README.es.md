@@ -197,21 +197,25 @@ para **modificar** tu Moodle:
 El historial se guarda en `~/.moodle-student-bridge/historial.jsonl` (configurable con
 `MOODLE_HISTORIAL`) y nunca incluye el token.
 
-## ⚠ Modo restringido: cuestionarios (pruebas y demostración)
+## ⚠ Modo restringido: cuestionarios (desarrollo y demostración)
 
 > **Aviso:** usar herramientas de IA en evaluaciones puede violar el reglamento de tu institución y tener
-> consecuencias académicas graves. Este modo existe **solo para pruebas y para demostrar** lo que el MCP es
-> capaz de hacer. **Su uso es responsabilidad total y exclusiva del estudiante**; los autores no se hacen
-> responsables.
+> consecuencias académicas graves. Este modo existe **solo para desarrollo, investigación y para demostrar**
+> lo que el MCP es capaz de hacer, y está diseñado para que la IA **no** te ayude a responder. **Su uso es
+> responsabilidad total y exclusiva del estudiante**; los autores no se hacen responsables. Lee los riesgos
+> en [docs/MODO_RESTRINGIDO.md](docs/MODO_RESTRINGIDO.md) antes de activarlo.
 
-Permite abrir un cuestionario, ver sus preguntas, **marcar la respuesta que tú digas** y enviarlo. Está
+Permite abrir un cuestionario, navegar el intento, **marcar la letra que tú digas** y enviarlo. Está
 **desactivado por defecto** y tiene varias barreras:
 
 - **Triple llave:** `MOODLE_MODO_RESTRINGIDO=1` + `MOODLE_ESCRITURA=1` + `MOODLE_ACEPTO_RESPONSABILIDAD=si`.
   No se puede activar desde el formulario de Claude Desktop.
 - **En el servidor remoto** exige además `MOODLE_REMOTO_ESCRITURA=1` y `MOODLE_REMOTO_RESTRINGIDO=1`.
-- **La IA no resuelve:** las instrucciones del servidor y cada respuesta le prohíben sugerir, elegir, razonar
-  o explicar respuestas durante un intento. Solo marca lo que indiques literalmente.
+- **Modo ciego:** la IA **nunca recibe el enunciado ni el texto de las opciones**; solo ve números de pregunta,
+  tipos y letras. Tú lees las preguntas en Moodle y le dices qué letra marcar. Además, tiene prohibido pedirte
+  que se las copies o responderlas si las pegas.
+- **Aceptas los riesgos en cada intento:** antes de iniciar, se muestran los riesgos (sanciones, rastro en
+  Moodle, pérdida del intento, datos enviados a la IA) y debes aceptarlos expresamente.
 - **No se esquiva nada:** si el cuestionario exige Safe Exam Browser o ventana segura, se bloquea; la
   contraseña solo puede ser la que dio el profesor; si Moodle impide el acceso, se respeta.
 - **Iniciar** (consume un intento y arranca el reloj) y **enviar** (definitivo) piden código de confirmación.

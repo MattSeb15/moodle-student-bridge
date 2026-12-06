@@ -210,16 +210,17 @@ your Moodle:
 The log is stored in `~/.moodle-student-bridge/historial.jsonl` (configurable with `MOODLE_HISTORIAL`)
 and never contains the token.
 
-## ⚠ Restricted mode: quizzes (testing and demo only)
+## ⚠ Restricted mode: quizzes (development and demo only)
 
 > **Warning:** using AI tools during assessments may break your institution's rules and have serious academic
-> consequences. This mode exists **only for testing and demonstrating** what the MCP can do. **Its use is the
-> student's sole responsibility**; the authors accept no liability.
+> consequences. This mode exists **only for development, research and demonstrating** what the MCP can do, and
+> it is designed so the AI does **not** help you answer. **Its use is the student's sole responsibility**; the
+> authors accept no liability. Read the risks in [docs/MODO_RESTRINGIDO.md](docs/MODO_RESTRINGIDO.md) first.
 
-Lets you open a quiz, view its questions, **mark the answer you say** and submit it. **Off by default**, with
+Lets you open a quiz, navigate the attempt, **mark the letter you say** and submit it. **Off by default**, with
 several barriers: three keys (`MOODLE_MODO_RESTRINGIDO=1`, `MOODLE_ESCRITURA=1`,
-`MOODLE_ACEPTO_RESPONSABILIDAD=si`; on the remote server also `MOODLE_REMOTO_ESCRITURA=1` and `MOODLE_REMOTO_RESTRINGIDO=1`), the AI is instructed never to suggest or explain
-answers during an attempt, Safe Exam Browser / secure window quizzes are blocked, only the teacher-given
+`MOODLE_ACEPTO_RESPONSABILIDAD=si`; on the remote server also `MOODLE_REMOTO_ESCRITURA=1` and `MOODLE_REMOTO_RESTRINGIDO=1`), **blind mode** (the AI never receives the question or option text, only numbers, types and letters;
+you read the questions in Moodle), explicit acceptance of the risks before every attempt, Safe Exam Browser / secure window quizzes are blocked, only the teacher-given
 password can be used, and starting or submitting an attempt needs a confirmation code. Status: **beta**.
 
 To **study**, use `revisar_intento` on finished attempts instead.
