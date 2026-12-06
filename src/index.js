@@ -5,8 +5,8 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
-import { extractText, getDocumentProxy } from "unpdf";
-import { Moodle, MoodleError, cargarEnv, esProfesor, fecha, faltan, hace, htmlATexto, nombreRol, normalizar, textoOffice } from "./moodle.js";
+import { Moodle, MoodleError, cargarEnv, esProfesor, fecha, faltan, hace, htmlATexto, nombreRol, normalizar } from "./moodle.js";
+import { contenidoArchivo, paginasPorLectura, tipoArchivo } from "./archivos.js";
 import { formatearEvento, resumen } from "./resumen.js";
 import { analizarTarea, describirEntrega, registrarEscritura } from "./escritura.js";
 import { FUNCIONES_ESCRITURA, FUNCIONES_LECTURA, limpiarSecretos } from "./seguridad.js";
@@ -20,6 +20,7 @@ import { enlaces } from "./enlaces.js";
 import { AVISO, registrarRestringido, restringidoActivo } from "./restringido.js";
 import { claveToken, crearPersistencia } from "./credenciales.js";
 import { createHash } from "node:crypto";
+import { faltantes, funcionesDelSitio, noSoportadas, ocultarActivo } from "./compatibilidad.js";
 
 cargarEnv();
 
@@ -56,6 +57,15 @@ if (persistencia.tipo === "archivo") {
 /** Explicación práctica para los errores más comunes de conexión. */
 export function ayudaError(e) {
   const c = e?.codigo ?? "";
+  // Función que este Moodle no tiene o no habilitó para la app móvil: no es culpa del token.
+  const disponibles = funcionesDelSitio(sitios.activo ? moodle()._sitio : null);
+  if (e?.funcion && disponibles && !disponibles.has(e.funcion) && ["accessexception", "invalidrecord", "servicenotavailable"].includes(c))
+    return `Tu Moodle no tiene habilitada la función ${e.funcion} para la app móvil, así que esta parte no está disponible en tu aula (no es un problema de tu token). Usa estado_conexion para ver qué funciona.`;
+  if (c === "invalidrecord" && /external_functions/i.test(e?.message ?? ""))
+    return "Esta función no existe en la versión de Moodle de tu universidad. Usa estado_conexion para ver qué funciona en tu aula.";
+  if (["nopermissions", "requireloginerror", "required_capability_exception", "nopermissiontoviewpage"].includes(c))
+    return "Moodle no te deja ver esto: lo restringió el profesor o la universidad (no es un fallo del MCP).";
+  if (c === "notingroup" || c === "groupnotfound") return "No perteneces a ese grupo o el curso no usa grupos.";
   if (["invalidtoken", "invalidtokenexception"].includes(c))
     return MODO_REMOTO
       ? "El token de Moodle no es válido o caducó. Usa la herramienta conectar_moodle: te da un enlace para renovarlo en un minuto."
@@ -81,7 +91,7 @@ const anonimo = new Anonimizador({
 });
 sitios.alCambiar.push(() => (anonimo.listoHasta = 0));
 
-const INFO_SERVIDOR = { name: "moodle-student-bridge", version: "1.10.0" };
+const INFO_SERVIDOR = { name: "moodle-student-bridge", version: "1.10.1" };
 const OPCIONES_SERVIDOR = {
     instructions:
       "Herramientas para el Moodle del estudiante. Las de lectura se pueden usar libremente. " +
@@ -106,11 +116,38 @@ const texto = (t) => ({ content: [{ type: "text", text: t }] });
  */
 const HERRAMIENTAS = [];
 
+/** Servidores vivos: al cambiar de sitio se vuelve a ajustar qué herramientas se ven. */
+const AJUSTES = new Set();
+
+/**
+ * Oculta las herramientas que el Moodle activo no admite (y vuelve a mostrar las que sí). No bloquea:
+ * si Moodle no responde, se ven todas y los errores se explican al usarlas.
+ */
+async function ajustarHerramientas(registradas) {
+  if (!ocultarActivo()) return;
+  let disponibles;
+  try {
+    disponibles = funcionesDelSitio(await moodle().sitio());
+  } catch {
+    return;
+  }
+  for (const [nombre, h] of registradas) {
+    const ocultar = faltantes(nombre, disponibles).length > 0;
+    if (ocultar && h.enabled) h.disable();
+    else if (!ocultar && !h.enabled) h.enable();
+  }
+}
+
 /** Crea un servidor MCP con todas las herramientas y comandos rápidos. */
 export function crearServidor() {
   const s = new McpServer(INFO_SERVIDOR, OPCIONES_SERVIDOR);
-  for (const h of HERRAMIENTAS) s.registerTool(h.nombre, { description: h.descripcion, inputSchema: h.esquema }, h.manejar);
+  const registradas = new Map();
+  for (const h of HERRAMIENTAS) registradas.set(h.nombre, s.registerTool(h.nombre, { description: h.descripcion, inputSchema: h.esquema }, h.manejar));
   registrarPrompts(s);
+  const ajustar = () => ajustarHerramientas(registradas);
+  AJUSTES.add(ajustar);
+  s.server.onclose = () => AJUSTES.delete(ajustar);
+  s.listo = ajustar();
   return s;
 }
 
@@ -324,7 +361,7 @@ herramienta(
 
 herramienta(
   "listar_tareas",
-  "Lista las tareas (mod_assign) del usuario con sus fechas. Se puede filtrar por curso.",
+  "Lista las tareas (mod_assign) del usuario con sus fechas y el enlace para entregarlas en Moodle. Se puede filtrar por curso.",
   {
     curso: z.string().optional().describe("Id o parte del nombre del curso (opcional)"),
     solo_futuras: z.boolean().default(false).describe("Solo tareas cuya fecha de entrega aún no pasó"),
@@ -337,14 +374,14 @@ herramienta(
       .sort((a, b) => (a.duedate || Infinity) - (b.duedate || Infinity));
     if (!tareas.length) return "No hay tareas.";
     return tareas
-      .map((t) => `- [${t.id}] ${t.name} — ${t.cursoCorto}\n  Vence: ${fecha(t.duedate)}${t.duedate ? ` (${faltan(t.duedate)})` : ""}`)
+      .map((t) => `- [${t.id}] ${t.name} — ${t.cursoCorto}\n  Vence: ${fecha(t.duedate)}${t.duedate ? ` (${faltan(t.duedate)})` : ""}\n  📤 Entregar en Moodle: ${moodle().enlaceEntrega(t.cmid)}`)
       .join("\n");
   },
 );
 
 herramienta(
   "ver_tarea",
-  "Muestra una tarea completa: enunciado, fechas, archivos adjuntos, estado de mi entrega y retroalimentación.",
+  "Muestra una tarea completa: enunciado, fechas, archivos adjuntos, estado de mi entrega, retroalimentación y el enlace para entregarla. Para subir un archivo, dale al usuario el enlace 📤: abre la tarea en Moodle lista para subir.",
   {
     tarea: z.string().describe("Id de la tarea (o id de módulo de la URL view.php?id=) o parte de su nombre"),
     curso: z.string().optional().describe("Id o nombre del curso para desambiguar (opcional)"),
@@ -370,6 +407,8 @@ herramienta(
       const a = await analizarTarea(moodle(), t);
       const { s, sub: ent } = a;
       partes.push("", "## Mi entrega", describirEntrega(a));
+      if (!a.bloqueos.length && (a.archivosOn || a.textoOn))
+        partes.push(`📤 Entregar o editar en Moodle (sube ahí tu archivo): ${moodle().enlaceEntrega(t.cmid)}`);
       if (s.lastattempt?.gradingstatus) partes.push(`Calificación: ${s.lastattempt.gradingstatus === "graded" ? "calificada" : "sin calificar"}`);
       if (ent?.timemodified && ent.status !== "new") partes.push(`Última modificación: ${fecha(ent.timemodified)}`);
       for (const p of ent?.plugins ?? []) {
@@ -424,9 +463,12 @@ herramienta(
 
 herramienta(
   "leer_archivo",
-  "Descarga un archivo de Moodle (URL de pluginfile que aparece en ver_tarea, ver_curso o ver_discusion). Extrae el texto de PDF, Word (.docx), PowerPoint (.pptx), Excel (.xlsx), páginas HTML y texto; devuelve imágenes; otros formatos se guardan en disco.",
-  { url: z.string().url().describe("fileurl del archivo en Moodle") },
-  async ({ url }) => {
+  "Descarga un archivo de Moodle (URL de pluginfile que aparece en ver_tarea, ver_curso o ver_discusion) y devuelve su contenido: PDF (texto por páginas; las páginas escaneadas van como imágenes para que las leas tú), Word en Markdown con tablas, PowerPoint, Excel como tablas, HTML, texto e imágenes. En PDFs largos o escaneados usa `paginas` para pedir solo un rango; no pidas más páginas de las que necesitas.",
+  {
+    url: z.string().url().describe("fileurl del archivo en Moodle"),
+    paginas: z.string().optional().describe('Solo PDFs: rango de páginas, p. ej. "6-10", "7" o "12-" (opcional)'),
+  },
+  async ({ url, paginas }) => {
     const m = moodle();
     if (new URL(url).origin !== new URL(m.url).origin) throw new MoodleError("La URL no pertenece al sitio Moodle configurado.");
     let ruta, tipo, datos, cab;
@@ -434,34 +476,19 @@ herramienta(
       // En remoto no se guarda en el disco del servidor: se lee en memoria y se ofrece un enlace temporal.
       datos = await m.bajar(url);
       ruta = decodeURIComponent(new URL(url).pathname.split("/").pop() || "archivo");
-      tipo = /\.pdf$/i.test(ruta) ? "application/pdf" : "application/octet-stream";
+      tipo = tipoArchivo(ruta);
       const nombre = ruta;
       const l = enlaces.descarga(async () => ({ nombre, tipo, datos }), { nombre });
       cab = `Archivo: ${nombre}\n⬇ Descargar el original: ${l.url} (un solo uso, 15 min)\n`;
     } else {
       ({ ruta, tipo, datos } = await m.descargar(url));
+      tipo = tipoArchivo(ruta, tipo);
       cab = `Archivo guardado en: ${ruta}\nTipo: ${tipo}\n`;
     }
-    if (tipo.includes("pdf") || ruta.toLowerCase().endsWith(".pdf")) {
-      const pdf = await getDocumentProxy(new Uint8Array(datos));
-      const { totalPages, text } = await extractText(pdf, { mergePages: true });
-      const t = text.trim();
-      if (!t) return `${cab}PDF de ${totalPages} páginas sin texto extraíble (probablemente escaneado).`;
-      return `${cab}PDF de ${totalPages} páginas.\n\n${t.length > MAX_TEXTO ? `${t.slice(0, MAX_TEXTO)}\n\n[Recortado]` : t}`;
-    }
-    const office = textoOffice(datos, ruta);
-    if (office) {
-      if (!office.texto) return `${cab}Documento ${office.tipo} sin texto extraíble.`;
-      return `${cab}Documento ${office.tipo}.\n\n${office.texto.length > MAX_TEXTO ? `${office.texto.slice(0, MAX_TEXTO)}\n\n[Recortado]` : office.texto}`;
-    }
-    if (tipo.startsWith("image/") && datos.length < 5_000_000) {
-      return { content: [{ type: "text", text: cab }, { type: "image", data: datos.toString("base64"), mimeType: tipo.split(";")[0] }] };
-    }
-    if (tipo.startsWith("text/") || tipo.includes("json") || tipo.includes("xml")) {
-      const t = tipo.includes("html") ? htmlATexto(datos.toString("utf8")) : datos.toString("utf8");
-      return `${cab}\n${t.slice(0, MAX_TEXTO)}`;
-    }
-    return `${cab}No puedo extraer el texto de este formato; ábrelo desde la ruta indicada.`;
+    const c = await contenidoArchivo({ datos, nombre: ruta, tipo, paginas, porLectura: paginasPorLectura() });
+    if (c.soportado === false) return `${cab}No puedo extraer el texto de este formato${MODO_REMOTO ? "; descárgalo con el enlace" : "; ábrelo desde la ruta indicada"}.`;
+    if (!c.imagenes.length) return `${cab}${c.texto}`;
+    return { content: [{ type: "text", text: `${cab}${c.texto}` }, ...c.imagenes.map((i) => ({ type: "image", data: i.data, mimeType: i.mimeType }))] };
   },
 );
 
@@ -627,6 +654,12 @@ herramienta(
       "",
       "## Qué funciona en este Moodle",
       ...filas,
+      ...(() => {
+        const ocultas = noSoportadas(HERRAMIENTAS.map((h) => h.nombre), funcionesDelSitio(s));
+        const lista = Object.entries(ocultas).map(([h, fs]) => `- ${h} · falta ${fs.join(", ")}`);
+        if (!lista.length) return [];
+        return ["", ocultarActivo() ? "## Herramientas ocultas en este Moodle (no funcionarían aquí)" : "## Herramientas que no funcionarán en este Moodle", ...lista];
+      })(),
       "",
       "Nota: Moodle no informa cuándo caduca el token; si caduca, las herramientas avisarán con instrucciones para renovarlo.",
     ].join("\n");
@@ -679,6 +712,10 @@ if (MODO_RESTRINGIDO && confirmaciones) registrarRestringido({ herramienta, mood
 
 // Varios Moodle: al cambiar de sitio se descartan las acciones preparadas en el anterior.
 sitios.alCambiar.push(() => confirmaciones?.pendientes.clear());
+// Cada Moodle admite funciones distintas: al cambiar de sitio se vuelve a decidir qué herramientas se ven.
+sitios.alCambiar.push(() => {
+  for (const ajustar of AJUSTES) ajustar().catch(() => {});
+});
 if (sitios.lista.length > 1) {
   herramienta("sitios", "Lista los sitios Moodle configurados (p. ej. universidad e instituto) y cuál está activo.", {}, async () =>
     [

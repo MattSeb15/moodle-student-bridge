@@ -16,22 +16,6 @@ test("enlaces de descarga: id impredecible, un solo uso y caducan", () => {
   assert.equal(e.tomarDescarga(b.id), null, "caducado");
 });
 
-test("subidas: archivos, la más reciente y borrado", () => {
-  let t = 0;
-  const e = new Enlaces(() => t);
-  const s1 = e.subida({ tarea: "x" });
-  const s2 = e.subida({ tarea: "y" });
-  assert.throws(() => e.archivosDe(s1.id), /Todavía no subiste/);
-  Object.assign(e.verSubida(s1.id), { archivos: [{ nombre: "a.pdf", tamano: 3, datos: Buffer.from("abc") }], recibido: 1 });
-  Object.assign(e.verSubida(s2.id), { archivos: [{ nombre: "b.pdf", tamano: 2, datos: Buffer.from("ab") }], recibido: 2 });
-  assert.equal(e.ultimaSubidaConArchivos(), s2.id);
-  assert.equal(e.memoriaSubidas(), 5);
-  e.borrar(s2.id);
-  assert.equal(e.ultimaSubidaConArchivos(), s1.id);
-  t = 31 * 60_000;
-  assert.throws(() => e.archivosDe(s1.id), /caducó/);
-});
-
 test("sin URL pública no se crean enlaces", () => {
   delete process.env.MOODLE_REMOTO_URL_PUBLICA;
   assert.throws(() => new Enlaces().descarga(async () => ({})), /MOODLE_REMOTO_URL_PUBLICA/);

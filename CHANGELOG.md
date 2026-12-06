@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.10.1 — 2026-12-06
+
+- **Entregas por Moodle en remoto:** `ver_tarea`, `listar_tareas`, `proximos_vencimientos` y
+  `resumen_semanal` dan el enlace 📤 de la tarea abierta en modo entrega
+  (`…/mod/assign/view.php?id=…&action=editsubmission`). El estudiante sube el archivo en Moodle, que
+  aplica sus propias reglas. Se eliminan `preparar_subida` y la página de subida temporal del servidor
+  (ya no recibe archivos ni reserva memoria para ellos). Los enlaces de descarga siguen igual.
+- **Lectura de archivos mejorada (`leer_archivo`):**
+  - Word (.docx) en Markdown con títulos, listas y tablas (mammoth + turndown, unos 9 MB).
+  - Excel como tablas Markdown por hoja.
+  - PDF por páginas y nuevo parámetro `paginas` (p. ej. `"6-10"`).
+  - **PDF escaneados:** las páginas sin texto se envían como imágenes (PNG en grises, reducidas) para
+    que el asistente las lea, sin librerías de OCR. 5 páginas por llamada por defecto, configurable con
+    `MOODLE_PAGINAS_POR_LECTURA` o en la extensión `.mcpb`. El asistente pide más solo si las necesita.
+  - En remoto se detecta bien el tipo de imágenes y HTML.
+- **Compatibilidad entre universidades:** al conectar se leen las funciones que admite el Moodle y se
+  ocultan las herramientas que no funcionarían (`MOODLE_OCULTAR_NO_SOPORTADAS=0` para verlas igual).
+  `estado_conexion` lista las ocultas. Errores más claros cuando falta una función, un permiso o un
+  grupo, sin culpar al token. Nueva guía [docs/COMPATIBILIDAD.md](docs/COMPATIBILIDAD.md) y plantilla de
+  issue para reportar un aula.
+- **Caché:** la caché en memoria (por usuario, 5 min, solo cursos, estructura, foros y definiciones) se
+  vacía después de cualquier acción de escritura, también si falla. Notas, entregas, mensajes y
+  notificaciones se piden siempre en vivo.
+
 ## 1.10.0 — 2026-12-06
 
 - Modo restringido endurecido, solo para desarrollo y demostración:

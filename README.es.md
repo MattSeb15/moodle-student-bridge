@@ -26,7 +26,7 @@ con su propia cuenta. Funciona con cualquier Moodle que tenga la app móvil habi
 | `ver_tarea` | Enunciado, rúbricas, adjuntos, estado de tu entrega y retroalimentación |
 | `cuestionarios` | Cuándo abren/cierran, tiempo límite, intentos usados y mejor nota |
 | `ver_curso` | Secciones, recursos, archivos y enlaces de un curso |
-| `leer_archivo` | Extrae el texto de PDF, Word (.docx), PowerPoint (.pptx), Excel (.xlsx) y HTML; devuelve imágenes |
+| `leer_archivo` | Lee PDF por páginas (las **escaneadas** van como imágenes para que la IA las lea), Word en Markdown con tablas, PowerPoint, Excel como tablas, HTML e imágenes |
 | `anuncios` / `ver_discusion` | Avisos de profesores y foros |
 | `notificaciones` | La campana: notas publicadas, retroalimentación, cambios (no las marca como leídas) |
 | `mensajes` | Conversaciones de mensajería |
@@ -113,6 +113,9 @@ Es un servidor MCP estándar: también funciona con **Gemini CLI, ChatGPT, VS Co
 LM Studio, Open WebUI / Ollama, Codex CLI** y otros. Configuración de cada uno:
 [docs/CLIENTES.md](docs/CLIENTES.md). Claude sigue siendo el cliente principal y el más probado.
 
+Cada universidad habilita funciones distintas: el Bridge oculta solo lo que tu aula no admite. Lista de
+aulas probadas y cómo reportar la tuya: [docs/COMPATIBILIDAD.md](docs/COMPATIBILIDAD.md).
+
 
 **Claude Desktop (lo más fácil):** descarga `moodle-student-bridge.mcpb` de la
 [última versión](https://github.com/MattSeb15/moodle-student-bridge/releases/latest), ábrelo con
@@ -150,8 +153,8 @@ npm run remoto                                   # + un túnel, o despliega el D
 
 Cuando el token caduque, dile a Claude *"conecta Moodle"* y renuévalo desde una página de tu servidor
 (también con Microsoft o Google). URL del conector: `https://tu-dominio/mcp/<MOODLE_REMOTO_CLAVE>`. Tu token de Moodle se queda en tu
-servidor. Los archivos funcionan con **enlaces temporales en el chat**: descargas (sueltas o en ZIP) y
-una página para subir entregas desde el celular. Por defecto solo lectura; en remoto la escritura
+servidor. Las descargas funcionan con **enlaces temporales en el chat** (sueltas o en ZIP). Para
+entregar, Claude te da el enlace 📤 de la tarea en Moodle, abierta lista para subir tu archivo. Por defecto solo lectura; en remoto la escritura
 exige **dos** variables: `MOODLE_ESCRITURA=1` y `MOODLE_REMOTO_ESCRITURA=1`. Guía completa: [docs/REMOTO.md](docs/REMOTO.md).
 
 ## Modo escritura (opcional)
@@ -161,8 +164,7 @@ para **modificar** tu Moodle:
 
 | Herramienta | Qué prepara |
 |---|---|
-| `preparar_entrega` | Entregar o **editar** una tarea: archivos locales, lo subido desde el celular (`subida`), archivos privados (`privados`) y/o texto en línea; modo `reemplazar` o `agregar` |
-| `preparar_subida` | Modo remoto: página temporal para subir desde el celular, con las reglas de la tarea |
+| `preparar_entrega` | Entregar o **editar** una tarea: archivos locales, archivos privados (`privados`) y/o texto en línea; modo `reemplazar` o `agregar`. En remoto, los archivos se suben en Moodle con el enlace 📤 de `ver_tarea` |
 | `preparar_borrado_entrega` | **Eliminar** tu entrega |
 | `preparar_mensaje` | Mensaje privado (`"yo"` = tus notas personales, un id de conversación o un nombre) |
 | `preparar_publicacion_foro` | Responder en una discusión o abrir una nueva |
@@ -265,6 +267,8 @@ usa tu propio servidor con `NTFY_SERVER` y `NTFY_TOKEN`.
 | `MOODLE_URL`, `MOODLE_TOKEN` | Obligatorias |
 | `MOODLE_TZ` | Zona horaria para fechas (por defecto la del sistema) |
 | `MOODLE_DESCARGAS` | Carpeta para archivos descargados (por defecto `~/Downloads/moodle-student-bridge`) |
+| `MOODLE_PAGINAS_POR_LECTURA` | Páginas de un PDF escaneado que se envían como imágenes por llamada (por defecto `5`, máx. `20`) |
+| `MOODLE_OCULTAR_NO_SOPORTADAS` | `0` para mostrar también las herramientas que tu Moodle no admite (por defecto se ocultan) |
 | `NTFY_TOPIC`, `NTFY_SERVER`, `NTFY_TOKEN` | Recordatorios |
 | `RECORDAR_HORAS`, `INTERVALO_MIN` | Cuándo avisar (por defecto `24,3` y `60`) |
 | `MOODLE_ESCRITURA` | `1` para activar el modo escritura (por defecto desactivado) |

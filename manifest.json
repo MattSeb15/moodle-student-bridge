@@ -2,7 +2,7 @@
   "manifest_version": "0.2",
   "name": "moodle-student-bridge",
   "display_name": "Moodle Student Bridge",
-  "version": "1.10.0",
+  "version": "1.10.1",
   "description": "Connect Claude to your Moodle as a student: deadlines, assignments, quizzes, files, announcements and grades.",
   "long_description": "Uses your own Moodle mobile-app token (service moodle_mobile_app), so it works without an admin-issued API token. Read-only by default. Optional write mode (submit/edit/delete assignment submissions, messages, forum posts) always works in two steps: a preview with every check and warning, then an explicit confirmation code.",
   "author": {
@@ -29,7 +29,8 @@
         "MOODLE_TOKEN": "${user_config.moodle_token}",
         "MOODLE_TZ": "${user_config.timezone}",
         "MOODLE_ESCRITURA": "${user_config.enable_write}",
-        "MOODLE_ANONIMO": "${user_config.anonymous}"
+        "MOODLE_ANONIMO": "${user_config.anonymous}",
+        "MOODLE_PAGINAS_POR_LECTURA": "${user_config.pdf_pages_per_read}"
       }
     }
   },
@@ -67,6 +68,15 @@
       "description": "Show classmates to the AI as aliases (Estudiante-XXXX) instead of their names.",
       "required": false,
       "default": false
+    },
+    "pdf_pages_per_read": {
+      "type": "number",
+      "title": "Scanned PDF pages per read",
+      "description": "How many pages of a scanned PDF are sent to the AI as images in each call (1–20). Fewer pages use fewer tokens.",
+      "required": false,
+      "default": 5,
+      "min": 1,
+      "max": 20
     }
   },
   "tools": [
@@ -124,7 +134,7 @@
     },
     {
       "name": "leer_archivo",
-      "description": "Extract text from PDF, Word, PowerPoint and HTML files"
+      "description": "Read PDF (scanned pages as images), Word as Markdown, PowerPoint, Excel tables, HTML and images"
     },
     {
       "name": "anuncios",
@@ -225,10 +235,6 @@
     {
       "name": "archivos_privados",
       "description": "Your Moodle private files"
-    },
-    {
-      "name": "preparar_subida",
-      "description": "Remote write mode: temporary upload page for your phone"
     },
     {
       "name": "conectar_moodle",

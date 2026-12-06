@@ -65,7 +65,7 @@ test("textoOffice lee Excel: hojas, texto compartido, números y celdas vacías"
   });
   const r = textoOffice(zip, "notas.xlsx");
   assert.equal(r.tipo, "xlsx");
-  assert.equal(r.texto, "--- Hoja Notas ---\nNombre | Nota\nAna P&Q |  | 9.5");
+  assert.equal(r.texto, "## Hoja: Notas\n\n| Nombre | Nota |  |\n| --- | --- | --- |\n| Ana P&Q |  | 9.5 |");
 });
 
 test("el token nunca se envía a otro dominio ni fuera de pluginfile", () => {

@@ -79,3 +79,14 @@ Diseño:
 - Comprobaciones: intentos restantes, tiempo límite, contraseña o red restringida (no se esquivan),
   "navegador seguro" (si el cuestionario lo exige, no se permite).
 - Todo queda en el historial.
+
+## ✅ Compatibilidad y archivos (v1.10.1)
+
+- Entregas en remoto con el enlace de la tarea en Moodle (modo entrega); sin página de subida propia.
+- `leer_archivo`: Word en Markdown, Excel como tablas, PDF por páginas y PDFs escaneados como imágenes.
+- Herramientas ocultas según lo que admite cada Moodle y guía [COMPATIBILIDAD.md](COMPATIBILIDAD.md).
+
+## Próximo
+
+- **1.11:** primeros widgets (MCP Apps): vencimientos con botón "Entregar en Moodle" y resumen de notas.
+- **2.0:** servidor multiusuario (OAuth, tokens cifrados, borrar mis datos) y conexión sin F12.

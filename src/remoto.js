@@ -12,15 +12,12 @@
 
 import { createServer } from "node:http";
 import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
-import { extname } from "node:path";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { isInitializeRequest } from "@modelcontextprotocol/sdk/types.js";
-import { MAX_MEMORIA_SUBIDAS, disposicion, enlaces, nuevoId, urlPublica } from "./enlaces.js";
+import { disposicion, enlaces, nuevoId, urlPublica } from "./enlaces.js";
 import { claveToken, comprobarToken, configPublica, decodificarLaunch, enlaceLaunch, nuevoPasaporte, tokenConContrasena } from "./credenciales.js";
-import { nombreSeguro } from "./estudio.js";
 
 const escHtml = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-const mb = (b) => `${(b / 1048576).toFixed(1)} MB`;
 
 /** Página mínima, sin JavaScript ni recursos externos (CSP estricta). */
 function pagina(titulo, cuerpo) {
@@ -66,20 +63,6 @@ async function servirDescarga(id, res, log) {
     log(`[remoto] descarga falló: ${err.message}`);
     enviarHtml(res, 502, pagina("No se pudo descargar", `<p class="mal">${escHtml(err.message)}</p>`));
   }
-}
-
-function formularioSubida(id, e, aviso = "") {
-  const r = e.reglas;
-  const tipos = r.extensiones ? r.extensiones.join(", ") : "cualquiera";
-  return pagina(
-    `Subir archivo · ${r.tarea}`,
-    `${aviso}<p><b>${escHtml(r.tarea)}</b><br><small>${escHtml(r.curso)}</small></p>
-<ul><li>Tipos permitidos: <b>${escHtml(tipos)}</b></li><li>Tamaño máximo: <b>${mb(r.maxBytes)}</b> por archivo</li><li>Archivos: hasta <b>${r.maxArchivos}</b></li></ul>
-<form method="post" enctype="multipart/form-data" action="/subir/${escHtml(id)}">
-<input type="file" name="archivo" required ${r.maxArchivos > 1 ? "multiple" : ""} ${r.extensiones ? `accept="${escHtml(r.extensiones.join(","))}"` : ""}>
-<br><button type="submit">Subir</button></form>
-<p><small>Subir NO entrega la tarea: después vuelve al chat; el asistente te mostrará la vista previa y pedirá tu confirmación.</small></p>`,
-  );
 }
 
 // ------------------------------------------------------------------ Conectar Moodle (renovar el token)
@@ -187,50 +170,6 @@ async function servirConectar(req, res, ruta, conexion, entrada, ip, log) {
   }
 }
 
-/** GET/POST /subir/<id>: página de subida desde el celular, con las reglas de la tarea. */
-async function servirSubida(id, req, res) {
-  const e = enlaces.verSubida(id);
-  if (!e) return enviarHtml(res, 404, pagina("Enlace no disponible", '<p class="mal">Este enlace de subida caducó o no existe.</p><p>Pídele uno nuevo al asistente.</p>'));
-  if (e.cerrada)
-    return enviarHtml(res, 200, pagina("Archivo recibido", `<p class="ok">✔ Ya recibimos: ${e.archivos.map((f) => escHtml(f.nombre)).join(", ")}</p><p>Vuelve al chat y dile al asistente que ya lo subiste.</p>`));
-  if (req.method === "GET") return enviarHtml(res, 200, formularioSubida(id, e));
-  if (req.method !== "POST") return enviarHtml(res, 405, pagina("Método no permitido", ""));
-
-  const r = e.reglas;
-  const limite = r.maxBytes * r.maxArchivos + 1048576;
-  const largo = Number(req.headers["content-length"] ?? NaN);
-  if (!Number.isFinite(largo) || largo > limite) return enviarHtml(res, 413, formularioSubida(id, e, `<p class="mal">El archivo supera el máximo permitido (${mb(r.maxBytes)}).</p>`));
-  if (enlaces.memoriaSubidas() + largo > MAX_MEMORIA_SUBIDAS) return enviarHtml(res, 503, formularioSubida(id, e, '<p class="mal">El servidor está ocupado con otras subidas. Inténtalo en unos minutos.</p>'));
-
-  let form;
-  try {
-    form = await new Request("http://local/subir", { method: "POST", headers: { "content-type": req.headers["content-type"] ?? "" }, body: req, duplex: "half" }).formData();
-  } catch {
-    return enviarHtml(res, 400, formularioSubida(id, e, '<p class="mal">No se pudo leer el archivo. Inténtalo de nuevo.</p>'));
-  }
-  const archivos = form.getAll("archivo").filter((f) => typeof f === "object" && f.size > 0);
-  const problemas = [];
-  if (!archivos.length) problemas.push("No elegiste ningún archivo (o está vacío).");
-  if (archivos.length > r.maxArchivos) problemas.push(`Solo se permite${r.maxArchivos > 1 ? `n ${r.maxArchivos} archivos` : " 1 archivo"}.`);
-  const recibidos = [];
-  for (const f of archivos) {
-    const nombre = nombreSeguro(f.name || "archivo");
-    const ext = extname(nombre).toLowerCase();
-    if (f.size > r.maxBytes) problemas.push(`${nombre}: pesa ${mb(f.size)} y el máximo es ${mb(r.maxBytes)}.`);
-    if (r.extensiones && !r.extensiones.includes(ext)) problemas.push(`${nombre}: el tipo ${ext || "(sin extensión)"} no está permitido.`);
-    recibidos.push({ nombre, tamano: f.size, datos: Buffer.from(await f.arrayBuffer()) });
-  }
-  if (problemas.length) return enviarHtml(res, 400, formularioSubida(id, e, `<p class="mal">${problemas.map(escHtml).join("<br>")}</p>`));
-  e.archivos = recibidos;
-  e.cerrada = true;
-  e.recibido = Date.now();
-  return enviarHtml(
-    res,
-    200,
-    pagina("Archivo recibido", `<p class="ok">✔ Recibido: ${recibidos.map((f) => `${escHtml(f.nombre)} (${mb(f.tamano)})`).join(", ")}</p><p>Vuelve al chat y dile al asistente que ya lo subiste. <b>Todavía no se entregó.</b></p>`),
-  );
-}
-
 const MAX_CUERPO = 1024 * 1024; // 1 MB
 const INACTIVIDAD_MS = 30 * 60_000;
 
@@ -331,8 +270,8 @@ export async function iniciarRemoto(crearServidor, { escritura = false, puerto, 
       if (url.pathname === "/salud") return responder(res, 200, "ok");
       if (!permitido(ip)) return responder(res, 429, "Demasiadas peticiones");
       // Enlaces temporales: el identificador aleatorio del enlace es su propia credencial.
-      const enlace = url.pathname.match(/^\/(d|subir)\/([A-Za-z0-9_-]{24})$/);
-      if (enlace) return enlace[1] === "d" ? await servirDescarga(enlace[2], res, log) : await servirSubida(enlace[2], req, res);
+      const enlace = url.pathname.match(/^\/d\/([A-Za-z0-9_-]{24})$/);
+      if (enlace) return await servirDescarga(enlace[1], res, log);
       // Conectar Moodle: con un enlace temporal (/conectar/<id>) o con la clave del servidor (/conectar/<clave>).
       const con = url.pathname.match(/^\/conectar\/([A-Za-z0-9_-]+)$/);
       if (con) {
@@ -386,7 +325,7 @@ export async function iniciarRemoto(crearServidor, { escritura = false, puerto, 
       publica ? "URL del conector:" : "URL del conector (agrega delante tu dominio https, p. ej. el del túnel):",
       // La clave solo se imprime si es temporal: en Docker o en la nube los registros pueden guardarse.
       `  ${publica || "https://<tu-dominio>"}${temporal ? ruta : "/mcp/<tu MOODLE_REMOTO_CLAVE>"}`,
-      publica ? `Enlaces de archivos: ${publica}/d/… y ${publica}/subir/…` : "Para enlaces de archivos configura MOODLE_REMOTO_URL_PUBLICA.",
+      publica ? `Enlaces de descarga: ${publica}/d/…` : "Para enlaces de archivos configura MOODLE_REMOTO_URL_PUBLICA.",
       "",
       temporal
         ? "⚠ Esta clave es TEMPORAL: cambia en cada arranque. Guarda una fija en MOODLE_REMOTO_CLAVE (npm run remoto -- --nueva-clave)."

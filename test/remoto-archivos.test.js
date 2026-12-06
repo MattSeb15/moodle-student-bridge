@@ -1,5 +1,5 @@
 // Flujo completo del modo remoto con archivos, contra un Moodle FALSO levantado en el propio test:
-// descargar por enlace → subir desde el "celular" → preparar_entrega(subida) → confirmar → Moodle recibe.
+// descargar por enlace → enlace de entrega de Moodle (el estudiante sube ahí) → nada pasa por el servidor.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
@@ -13,7 +13,7 @@ const PDF = Buffer.from("%PDF-1.4 apuntes de prueba");
 const TOKEN = "e".repeat(32);
 
 /** Moodle mínimo: lo justo para un curso con un PDF y una tarea que acepta 1 .pdf. */
-function moodleFalso() {
+function moodleFalso({ funciones = [] } = {}) {
   const recibido = { subidas: [], guardado: null, pluginfileConToken: 0 };
   let entregado = false;
   const srv = createServer(async (req, res) => {
@@ -50,7 +50,7 @@ function moodleFalso() {
       ],
     };
     const r = {
-      core_webservice_get_site_info: { userid: 9, fullname: "Estudiante Prueba", sitename: "Moodle falso", usermaxuploadfilesize: 1048576, functions: [] },
+      core_webservice_get_site_info: { userid: 9, fullname: "Estudiante Prueba", sitename: "Moodle falso", usermaxuploadfilesize: 1048576, release: "4.1", functions: funciones.map((name) => ({ name })) },
       core_enrol_get_users_courses: [{ id: 5, fullname: "Física", shortname: "fis" }],
       core_course_get_contents: [{ name: "Unidad 1", modules: [{ id: 50, name: "Apuntes", modname: "resource", contents: [{ type: "file", filename: "apuntes.pdf", filepath: "/", filesize: PDF.length, mimetype: "application/pdf", fileurl: `http://127.0.0.1:${srv.address().port}/webservice/pluginfile.php/1/mod_resource/content/1/apuntes.pdf` }] }] }],
       mod_assign_get_assignments: { courses: [{ id: 5, fullname: "Física", shortname: "fis", assignments: [tarea] }] },
@@ -98,9 +98,9 @@ async function arrancarRemoto(moodleUrl) {
 const texto = (r) => r.content.map((x) => x.text).join("\n");
 const enlace = (t, re) => t.match(re)?.[1];
 
-test("remoto con archivos: descargar por enlace, subir desde el celular y entregar", async () => {
+test("remoto con archivos: descargar por enlace y entregar con el enlace de Moodle", async () => {
   const moodle = await moodleFalso();
-  const { srv, c } = await arrancarRemoto(moodle.url);
+  const { srv, c, base } = await arrancarRemoto(moodle.url);
   try {
     // 1. Descargar materiales → ZIP y archivo suelto, enlaces de un solo uso sin token
     const d = texto(await c.callTool({ name: "descargar_materiales", arguments: { curso: "fisica" } }));
@@ -117,44 +117,48 @@ test("remoto con archivos: descargar por enlace, subir desde el celular y entreg
     assert.equal(Buffer.from(await (await fetch(pdfUrl)).arrayBuffer()).toString(), PDF.toString());
     assert.ok(moodle.recibido.pluginfileConToken >= 2, "el servidor pidió los archivos a Moodle con el token");
 
-    // 2. Enlace de subida con las reglas de la tarea
-    const s = texto(await c.callTool({ name: "preparar_subida", arguments: { tarea: "informe" } }));
-    const subirUrl = enlace(s, /\[Elegir y subir el archivo\]\(([^)]+)\)/);
-    const idSubida = s.match(/Id de la subida: (\S+)/)?.[1];
-    assert.ok(subirUrl && idSubida, s);
-    const pagina = await (await fetch(subirUrl)).text();
-    assert.match(pagina, /Tipos permitidos: <b>\.pdf<\/b>/);
-    assert.match(pagina, /accept="\.pdf"/);
+    // 2. Entregar: el estudiante sube el archivo en la propia página de Moodle (modo entrega)
+    const entregar = "/mod/assign/view.php?id=700&action=editsubmission";
+    const v = texto(await c.callTool({ name: "ver_tarea", arguments: { tarea: "informe" } }));
+    assert.ok(v.includes(`📤 Entregar o editar en Moodle (sube ahí tu archivo): ${moodle.url}${entregar}`), v);
+    const l = texto(await c.callTool({ name: "listar_tareas", arguments: {} }));
+    assert.ok(l.includes(`${moodle.url}${entregar}`), l);
+    assert.ok(!l.includes(TOKEN), "el enlace de entrega no lleva el token");
 
-    // 3. Un .docx se rechaza en la misma página; el .pdf se acepta
-    const subir = (nombre, datos) => {
-      const f = new FormData();
-      f.append("archivo", new Blob([datos]), nombre);
-      return fetch(subirUrl, { method: "POST", body: f });
-    };
-    const malo = await subir("informe.docx", "x");
-    assert.equal(malo.status, 400);
-    assert.match(await malo.text(), /no está permitido/);
-    const bueno = await subir("informe.pdf", "%PDF informe final");
-    assert.equal(bueno.status, 200);
-    assert.match(await bueno.text(), /Recibido: informe\.pdf/);
-    assert.match(await (await subir("otro.pdf", "y")).text(), /Ya recibimos/, "un solo uso");
+    // 3. Ya no existe la página de subida del servidor
+    assert.ok(!(await c.listTools()).tools.some((t) => t.name === "preparar_subida"));
+    assert.equal((await fetch(`${base}/subir/${"a".repeat(24)}`)).status, 404);
 
-    // 4. Vista previa con la subida y confirmación
-    const prev = texto(await c.callTool({ name: "preparar_entrega", arguments: { tarea: "informe", subida: "ultima" } }));
-    assert.match(prev, /Archivos \(1\): informe\.pdf/);
-    const codigo = prev.match(/Código de confirmación: (\w{6})/)?.[1];
-    assert.ok(codigo, prev);
-    assert.equal(moodle.recibido.subidas.length, 0, "preparar no sube nada");
-    const ok = texto(await c.callTool({ name: "confirmar", arguments: { codigo } }));
-    assert.match(ok, /✔ Entrega guardada/);
-    assert.deepEqual(moodle.recibido.subidas, [{ nombre: "informe.pdf", tieneContenido: true }]);
-    assert.equal(moodle.recibido.guardado["plugindata[files_filemanager]"], "4321");
+    // 4. Pedir archivos del dispositivo en remoto lleva al enlace de Moodle, sin subir nada
+    const r = await c.callTool({ name: "preparar_entrega", arguments: { tarea: "informe", archivos: ["C:/informe.pdf"] } });
+    assert.equal(r.isError, true);
+    assert.ok(texto(r).includes(`${moodle.url}${entregar}`), texto(r));
+    assert.equal(moodle.recibido.subidas.length, 0);
+  } finally {
+    await c.close().catch(() => {});
+    srv.kill();
+    moodle.srv.close();
+  }
+});
 
-    // 5. La subida se borró del servidor
-    const otra = await c.callTool({ name: "preparar_entrega", arguments: { tarea: "informe", subida: idSubida } });
-    assert.match(texto(otra), /no existe o caducó/);
-    assert.equal((await fetch(subirUrl)).status, 404);
+test("compatibilidad: se ocultan las herramientas que el Moodle no admite y estado_conexion lo explica", async () => {
+  // Este Moodle no tiene el informe de calificaciones ni la mensajería habilitados para la app.
+  const funciones = ["core_webservice_get_site_info", "core_enrol_get_users_courses", "core_course_get_contents", "mod_assign_get_assignments", "mod_assign_get_submission_status", "core_calendar_get_action_events_by_timesort", "mod_assign_save_submission"];
+  const moodle = await moodleFalso({ funciones });
+  const { srv, c } = await arrancarRemoto(moodle.url);
+  try {
+    // El ajuste se hace al conectar, sin bloquear: se espera a que llegue la lista definitiva.
+    let nombres = [];
+    for (let i = 0; i < 50; i++) {
+      nombres = (await c.listTools()).tools.map((t) => t.name);
+      if (!nombres.includes("calificaciones")) break;
+      await new Promise((ok) => setTimeout(ok, 100));
+    }
+    assert.ok(!nombres.includes("calificaciones") && !nombres.includes("mensajes") && !nombres.includes("preparar_mensaje"), nombres.join(", "));
+    assert.ok(nombres.includes("listar_tareas") && nombres.includes("preparar_entrega") && nombres.includes("estado_conexion"));
+    const e = texto(await c.callTool({ name: "estado_conexion", arguments: {} }));
+    assert.match(e, /## Herramientas ocultas en este Moodle/);
+    assert.match(e, /- calificaciones · falta gradereport_user_get_grade_items/);
   } finally {
     await c.close().catch(() => {});
     srv.kill();
