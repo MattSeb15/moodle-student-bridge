@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Moodle } from "../src/moodle.js";
 import { Confirmaciones, ejecutar } from "../src/escritura.js";
-import { AVISO, camposRespuesta, parsearPreguntaViva, registrarRestringido, restringidoActivo } from "../src/restringido.js";
+import { AVISO, RIESGOS, camposRespuesta, parsearPreguntaViva, registrarRestringido, restringidoActivo, vistaCiega } from "../src/restringido.js";
 import { motivoFuncionNoPermitida } from "../src/seguridad.js";
 
 // HTML con la estructura real de Moodle 5 (opción múltiple con aria-labelledby).
@@ -58,9 +58,10 @@ test("parsearPreguntaViva: opciones con letra, marcada, sequencecheck y sin la b
 test("camposRespuesta: marca exactamente lo indicado (letra o texto) y rechaza lo ambiguo", () => {
   const p = parsearPreguntaViva(multichoice());
   assert.deepEqual(camposRespuesta(p, "c").campos, [{ name: "q9:3_:sequencecheck", value: "1" }, { name: "q9:3_answer", value: "2" }]);
-  assert.equal(camposRespuesta(p, "C)").resumen, "c. p → q");
+  assert.equal(camposRespuesta(p, "C)").resumen, "c");
   assert.equal(camposRespuesta(p, "p ∧ q").campos.at(-1).value, "1");
   assert.throws(() => camposRespuesta(p, "p"), /No pude identificar/);
+  assert.throws(() => camposRespuesta(p, "q"), (e) => /\(a, b, c\)/.test(e.message) && !/p → q|p ∧ q|p ∨ q/.test(e.message), "sin coincidencias parciales ni opciones en el error");
   assert.throws(() => camposRespuesta(p, "   "), /vacía/);
 });
 
@@ -76,6 +77,18 @@ test("camposRespuesta: varias opciones, emparejamiento y texto libre", () => {
   assert.throws(() => camposRespuesta(sel, "1=agua"), /cada uno de los 2/);
   const txt = parsearPreguntaViva('<input type="hidden" name="q9:6_:sequencecheck" value="1" /><div class="ablock"><input type="text" name="q9:6_answer" value="" /></div>');
   assert.deepEqual(camposRespuesta(txt, "Quito").campos.at(-1), { name: "q9:6_answer", value: "Quito" });
+  assert.equal(camposRespuesta(txt, "Quito").resumen, "texto de 5 caracteres");
+  assert.equal(camposRespuesta(sel, "1=agua; 2=sal").resumen, "elementos 1, 2 emparejados");
+});
+
+test("modo ciego: la vista nunca contiene el enunciado ni el texto de las opciones", () => {
+  const v = vistaCiega({ slot: 3, number: 1, type: "multichoice", maxmark: 2 }, parsearPreguntaViva(multichoice(1)));
+  assert.match(v, /Opciones: a, b, c \(una\) · marcada: b/);
+  assert.doesNotMatch(v, /implicación|p → q|p ∧ q|p ∨ q/);
+  const sinLetras = parsearPreguntaViva('<input type="hidden" name="q1:1_:sequencecheck" value="1" /><div class="qtext">X</div><div class="ablock"><input type="radio" name="q1:1_answer" value="0" id="r0" /><label for="r0">Uno</label><input type="radio" name="q1:1_answer" value="1" id="r1" /><label for="r1">Dos</label></div>');
+  assert.deepEqual(sinLetras.opciones.map((o) => o.letra), ["a", "b"], "letras por posición si Moodle no numera");
+  const txt = parsearPreguntaViva('<div class="ablock"><textarea name="q1:2_answer">mi respuesta secreta</textarea></div>');
+  assert.doesNotMatch(vistaCiega({ slot: 2, type: "essay" }, txt), /secreta/);
 });
 
 // ---------------- flujo completo contra Moodle simulado
@@ -139,7 +152,10 @@ test("flujo restringido: ver → preparar → confirmar inicio → ver preguntas
   assert.ok(ver.startsWith(AVISO), "toda salida empieza con el aviso");
   assert.match(ver, /Tiempo límite: 10 min · Intentos: 0\/2/);
 
-  const prep = await mapa.get("restringido_preparar_intento")({ cuestionario: "practica" });
+  const sinAceptar = await mapa.get("restringido_preparar_intento")({ cuestionario: "practica" });
+  assert.doesNotMatch(sinAceptar, /Código de confirmación/, "sin aceptar los riesgos no hay código");
+  for (const r of RIESGOS) assert.ok(sinAceptar.includes(r), "muestra todos los riesgos completos");
+  const prep = await mapa.get("restringido_preparar_intento")({ cuestionario: "practica", acepto_riesgos: true });
   assert.match(prep, /CONSUME un intento/);
   assert.ok(!nombres().includes("mod_quiz_start_attempt"), "preparar no inicia nada");
   const codigo = prep.match(/Código de confirmación: (\w{6})/)[1];
@@ -147,11 +163,14 @@ test("flujo restringido: ver → preparar → confirmar inicio → ver preguntas
   assert.match(ini.texto, /Intento iniciado \(id 900\)/);
 
   const preg = await mapa.get("restringido_ver_preguntas")({ intento: 900 });
-  assert.match(preg, /NO sugieras, elijas, razones ni expliques/);
-  assert.match(preg, /\[ \] c\. p → q/);
+  assert.match(preg, /NO las respondas/);
+  assert.match(preg, /Opciones: a, b, c/);
+  assert.match(preg, /https:\/\/m\.test\/mod\/quiz\/attempt\.php\?attempt=900&page=0/);
+  assert.doesNotMatch(preg, /implicación|p → q|p ∧ q|p ∨ q/, "el asistente no recibe la pregunta");
 
   const marc = await mapa.get("restringido_marcar")({ intento: 900, pregunta: 3, respuesta: "c" });
-  assert.match(marc, /marcado «c\. p → q»/);
+  assert.match(marc, /marcado «c»/);
+  assert.doesNotMatch(marc, /p → q/);
   const guardado = llamadas.find((l) => l.fn === "mod_quiz_save_attempt").p;
   assert.equal(guardado.get("data[0][name]"), "q9:3_:sequencecheck");
   assert.equal(guardado.get("data[1][name]"), "q9:3_answer");
@@ -177,7 +196,7 @@ test("se niega con Safe Exam Browser y con contraseña ausente, sin iniciar nada
     };
     const m = new Moodle({ url: "https://m.test", token: "t", escritura: true, restringido: true });
     const { mapa } = herramientas(m);
-    const r = await mapa.get("restringido_preparar_intento")({ cuestionario: "practica" });
+    const r = await mapa.get("restringido_preparar_intento")({ cuestionario: "practica", acepto_riesgos: true });
     assert.match(r, re);
     assert.doesNotMatch(r, /Código de confirmación/);
   }

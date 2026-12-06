@@ -18,6 +18,9 @@ on:
         description: "avisos | resumen | prueba"
         default: prueba
 
+permissions:
+  contents: read
+
 jobs:
   recordar:
     runs-on: ubuntu-latest

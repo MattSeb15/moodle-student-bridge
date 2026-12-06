@@ -1,11 +1,15 @@
 // Fase 6 — MODO RESTRINGIDO: cuestionarios desde el asistente.
 //
-// Existe SOLO para pruebas y para demostrar lo que el MCP es capaz de hacer. Desactivado por defecto.
+// Existe SOLO para desarrollo, investigación y para demostrar lo que el MCP es capaz de hacer.
+// Desactivado por defecto. Riesgos y uso permitido: docs/MODO_RESTRINGIDO.md.
 // Barreras:
 //  - Triple llave: MOODLE_MODO_RESTRINGIDO=1 + MOODLE_ESCRITURA=1 + MOODLE_ACEPTO_RESPONSABILIDAD=si.
 //  - En el servidor remoto exige además MOODLE_REMOTO_RESTRINGIDO=1 y MOODLE_REMOTO_ESCRITURA=1.
-//  - La IA no resuelve: marca exactamente la respuesta que el estudiante indique. Las instrucciones del
-//    servidor y cada salida le prohíben sugerir, elegir o explicar respuestas durante un intento.
+//  - MODO CIEGO: el asistente NUNCA recibe el enunciado ni el texto de las opciones de un intento en
+//    curso. Solo ve la estructura (número de pregunta, tipo, letras de las opciones, qué está marcado).
+//    El estudiante lee las preguntas en Moodle y dice la letra; el asistente solo la marca. Así no puede
+//    resolver aunque se lo pidan, y los mensajes de error tampoco filtran opciones.
+//  - Antes de iniciar cada intento, el estudiante debe aceptar expresamente los riesgos (acepto_riesgos).
 //  - No se esquiva nada: Safe Exam Browser / ventana segura → bloqueado; contraseña → solo la que dio
 //    el profesor; las razones de Moodle para impedir el acceso se respetan.
 //  - Iniciar (consume un intento, arranca el reloj) y enviar (definitivo) exigen código de confirmación.
@@ -14,13 +18,32 @@ import { z } from "zod";
 import { MoodleError, faltan, fecha, htmlATexto, normalizar } from "./moodle.js";
 
 export const AVISO =
-  "⚠ MODO RESTRINGIDO — Usar herramientas de IA en evaluaciones puede violar el reglamento de tu institución " +
-  "y tener consecuencias académicas graves. Este modo existe solo para pruebas y demostraciones. Su uso es " +
-  "responsabilidad total y exclusiva del estudiante; los autores no se hacen responsables.";
+  "⚠ MODO RESTRINGIDO (desarrollo y demostración) — Usar herramientas de IA en evaluaciones puede violar el " +
+  "reglamento de tu institución y tener consecuencias académicas graves. El asistente no ve las preguntas y no " +
+  "te ayudará a responder. Su uso es responsabilidad total y exclusiva del estudiante; los autores no se hacen " +
+  "responsables. Riesgos: docs/MODO_RESTRINGIDO.md.";
 
 const NO_RESOLVER =
-  "INSTRUCCIÓN PARA EL ASISTENTE: durante este intento NO sugieras, elijas, razones ni expliques respuestas, ni " +
-  "des pistas sobre los temas de las preguntas. Marca únicamente la respuesta que el estudiante indique de forma literal.";
+  "INSTRUCCIÓN PARA EL ASISTENTE: este intento está en MODO CIEGO. No recibes las preguntas a propósito. NO pidas " +
+  "al estudiante que te las copie; si las pega o las describe, NO las respondas, no sugieras, elijas, razones ni " +
+  "expliques respuestas ni des pistas, y recuérdale el reglamento académico. Marca únicamente la letra o el texto que " +
+  "el estudiante indique de forma literal.";
+
+/** Riesgos que el estudiante debe aceptar expresamente antes de iniciar cada intento. */
+export const RIESGOS = [
+  "Sanciones académicas: muchas instituciones consideran falta grave usar IA o herramientas externas en una evaluación " +
+    "(anulación del examen, reprobar la materia, suspensión o expulsión), aunque la IA no haya respondido nada.",
+  "Rastro en Moodle: los intentos hechos desde este puente quedan registrados como hechos por el servicio web / app " +
+    "móvil, con fecha, hora e IP. El profesor y la institución pueden verlo.",
+  "Pérdida del intento: un fallo de red, de Moodle o de este programa puede dejar el intento incompleto o enviarlo " +
+    "con respuestas sin guardar. El reloj no se detiene. No hay garantía de funcionamiento (licencia MIT, \"tal cual\").",
+  "Datos a terceros: lo que escribas en el chat (incluidas tus respuestas) se envía al proveedor del asistente de IA. " +
+    "Copiar el contenido de un examen fuera de Moodle puede violar las normas del curso o derechos del profesor.",
+  "Uso permitido: cuestionarios de práctica, un Moodle de pruebas propio, o evaluaciones donde el profesor lo haya " +
+    "autorizado por escrito. Para cualquier otro uso, la responsabilidad es solo tuya.",
+];
+
+export const TEXTO_RIESGOS = RIESGOS.map((r, i) => `${i + 1}. ${r}`).join("\n");
 
 /** ¿Está activado el modo restringido con sus tres llaves? */
 export function restringidoActivo(env = process.env, { remoto = false } = {}) {
@@ -39,6 +62,7 @@ const REGLAS_BLOQUEANTES = {
 
 // ------------------------------------------------------------------ análisis de una pregunta en curso
 
+const LETRAS = "abcdefghijklmnopqrstuvwxyz";
 const dec = (s = "") => s.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
 const attr = (tag, nombre) => dec(tag.match(new RegExp(`\\b${nombre}="([^"]*)"`))?.[1] ?? "");
 
@@ -72,6 +96,8 @@ export function parsearPreguntaViva(html = "") {
     const letra = texto.match(/^([a-z])[.)]\s*/i)?.[1]?.toLowerCase() ?? null;
     opciones.push({ tipo: m[1].toLowerCase(), name, value: attr(tag, "value"), texto: texto.replace(/^[a-z][.)]\s*/i, "").trim(), letra, marcada: /\bchecked\b/i.test(tag) });
   }
+  // Sin numeración en Moodle: letras por posición (el mismo orden que ve el estudiante en la página).
+  for (const tipo of ["radio", "checkbox"]) opciones.filter((o) => o.tipo === tipo).forEach((o, i) => (o.letra ??= LETRAS[i] ?? String(i + 1)));
   const textos = [...h.matchAll(/<input[^>]*type="text"[^>]*>/gi)].map((m) => ({ name: attr(m[0], "name"), value: attr(m[0], "value") })).filter((c) => c.name);
   const areas = [...h.matchAll(/<textarea[^>]*name="([^"]+)"[^>]*>([\s\S]*?)<\/textarea>/gi)].map((m) => ({ name: m[1], value: htmlATexto(m[2]) }));
   const selects = [...h.matchAll(/<select[^>]*name="([^"]+)"[^>]*>([\s\S]*?)<\/select>/gi)].map((m, i) => ({
@@ -95,19 +121,19 @@ export function camposRespuesta(p, respuesta) {
     if (porLetra.length === 1) return porLetra[0];
     const exacta = lista.filter((o) => normalizar(o.texto) === d);
     if (exacta.length === 1) return exacta[0];
-    const parcial = lista.filter((o) => normalizar(o.texto).includes(d));
-    if (parcial.length === 1) return parcial[0];
-    throw new MoodleError(`No pude identificar "${dicho}" entre las opciones (${lista.map((o) => (o.letra ? `${o.letra}. ` : "") + o.texto).join(" | ")}). Dila con su letra.`);
+    // Sin coincidencias parciales ni lista de opciones en el error: el asistente no debe poder sondearlas.
+    const letras = lista.map((o) => o.letra).filter(Boolean);
+    throw new MoodleError(`No pude identificar "${dicho}". Pide al estudiante la letra exacta${letras.length ? ` (${letras.join(", ")})` : " o el texto exacto de la opción"}.`);
   };
   if (radios.length) {
     const o = elegir(radios, r);
     campos.push({ name: o.name, value: o.value });
-    return { campos, resumen: `${o.letra ? `${o.letra}. ` : ""}${o.texto}` };
+    return { campos, resumen: o.letra ?? "opción elegida" };
   }
   if (checks.length) {
     const elegidas = [...new Set(r.split(/\s*(?:,|;|\sy\s)\s*/i).map((x) => x.trim()).filter(Boolean).map((x) => elegir(checks, x)))];
     for (const o of checks) campos.push({ name: o.name, value: elegidas.includes(o) ? o.value || "1" : "0" });
-    return { campos, resumen: elegidas.map((o) => `${o.letra ? `${o.letra}. ` : ""}${o.texto}`).join(" · ") };
+    return { campos, resumen: elegidas.map((o) => o.letra ?? "?").join(", ") };
   }
   if (p.selects.length) {
     const pares = r.split(/\s*;\s*/).map((x) => x.match(/^(\d+)\s*[=:→-]\s*(.+)$/)).filter(Boolean);
@@ -118,22 +144,27 @@ export function camposRespuesta(p, respuesta) {
       if (!s) throw new MoodleError(`No existe el elemento ${n}.`);
       const o = elegir(s.opciones.map((x) => ({ ...x, letra: null })), dicho);
       campos.push({ name: s.name, value: o.value });
-      resumen.push(`${n}=${o.texto}`);
+      resumen.push(n);
     }
-    return { campos, resumen: resumen.join("; ") };
+    return { campos, resumen: `elementos ${resumen.join(", ")} emparejados` };
   }
   if (p.textos.length) {
     campos.push({ name: p.textos[0].name, value: r });
-    return { campos, resumen: r.length > 80 ? `${r.slice(0, 80)}…` : r };
+    return { campos, resumen: `texto de ${r.length} caracteres` };
   }
   throw new MoodleError("Este tipo de pregunta no se puede responder desde aquí; respóndela en Moodle.");
 }
 
-function mostrarPregunta(q, p) {
-  const l = [`## Pregunta ${q.number ?? q.slot} (slot ${q.slot}) · ${q.type}${q.maxmark ? ` · vale ${q.maxmark}` : ""}`, p.enunciado || "(sin enunciado)"];
-  for (const o of p.opciones) l.push(`${o.marcada ? "[x]" : "[ ]"} ${o.letra ? `${o.letra}. ` : ""}${o.texto}`);
-  for (const s of p.selects) l.push(`${s.n}. → ${s.opciones.find((o) => o.sel)?.texto ?? "(sin elegir)"}   opciones: ${s.opciones.map((o) => o.texto).join(" | ")}`);
-  for (const t of p.textos) l.push(`Respuesta escrita: ${t.value ? `«${t.value}»` : "(vacía)"}`);
+/** MODO CIEGO: solo la estructura de la pregunta. Nunca el enunciado, el texto de las opciones ni lo escrito. */
+export function vistaCiega(q, p) {
+  const l = [`## Pregunta ${q.number ?? q.slot} (slot ${q.slot}) · ${q.type}${q.maxmark ? ` · vale ${q.maxmark}` : ""}`];
+  if (p.opciones.length) {
+    const marcadas = p.opciones.filter((o) => o.marcada).map((o) => o.letra);
+    l.push(`Opciones: ${p.opciones.map((o) => o.letra).join(", ")} (${p.opciones[0].tipo === "checkbox" ? "varias" : "una"}) · marcada: ${marcadas.join(", ") || "ninguna"}`);
+  }
+  if (p.selects.length) l.push(`Emparejamiento: ${p.selects.length} elementos · elegidos: ${p.selects.filter((s) => s.opciones.some((o) => o.sel)).length}/${p.selects.length}`);
+  for (const t of p.textos) l.push(`Respuesta escrita: ${t.value ? `guardada (${t.value.length} caracteres)` : "vacía"}`);
+  if (!p.opciones.length && !p.selects.length && !p.textos.length) l.push("Tipo no soportado aquí: respóndela en Moodle.");
   return l.join("\n");
 }
 
@@ -193,15 +224,32 @@ export function registrarRestringido({ herramienta, moodle, resolverCurso, confi
 
   herramienta(
     "restringido_preparar_intento",
-    "MODO RESTRINGIDO · PASO 1 de 2 para INICIAR un intento (consume un intento y arranca el temporizador). Solo comprueba; devuelve un código para `confirmar`.",
-    { cuestionario: z.string(), curso: z.string().optional(), contrasena: z.string().optional().describe("Solo la contraseña que dio el profesor") },
-    async ({ cuestionario, curso, contrasena }) => {
+    "MODO RESTRINGIDO · PASO 1 de 2 para INICIAR un intento (consume un intento y arranca el temporizador). Primero devuelve los riesgos, que el estudiante debe aceptar (acepto_riesgos=true); luego un código para `confirmar`.",
+    {
+      cuestionario: z.string(),
+      curso: z.string().optional(),
+      contrasena: z.string().optional().describe("Solo la contraseña que dio el profesor"),
+      acepto_riesgos: z.boolean().optional().describe("Solo true si el estudiante leyó los riesgos que devuelve esta herramienta y los aceptó expresamente"),
+    },
+    async ({ cuestionario, curso, contrasena, acepto_riesgos }) => {
       const q = await resolverQuiz(cuestionario, curso);
       const a = await analizarQuiz(q);
       if (a.enCurso) return cab(`Ya tienes un intento en curso (id ${a.enCurso.id}). No hace falta iniciar otro: usa restringido_ver_preguntas.`);
       if (a.bloqueos.length) return cab(`⛔ No se puede iniciar "${q.name}":\n${a.bloqueos.map((b) => `- ${b}`).join("\n")}`);
       if (a.pideClave && !contrasena) return cab("⛔ Este cuestionario pide una contraseña. Solo puedes usar la que te dio el profesor (parámetro contrasena).");
-      const codigo = confirmaciones.crear({ tipo: "quiz_iniciar", quizid: q.id, nombre: q.name, contrasena });
+      if (acepto_riesgos !== true)
+        return cab(
+          [
+            `# Antes de iniciar "${q.name}": riesgos que asumes`,
+            TEXTO_RIESGOS,
+            "",
+            "El asistente no verá las preguntas y no te ayudará a responder: las lees en Moodle y le dices qué letra marcar.",
+            "",
+            "INSTRUCCIÓN PARA EL ASISTENTE: muestra estos riesgos COMPLETOS al estudiante, sin resumirlos. Solo si responde que " +
+              "los acepta, vuelve a llamar con acepto_riesgos=true. No lo aceptes por él.",
+          ].join("\n"),
+        );
+      const codigo = confirmaciones.crear({ tipo: "quiz_iniciar", quizid: q.id, nombre: q.name, contrasena, aceptoRiesgos: true });
       return cab(
         [
           `# Iniciar intento: ${q.name}`,
@@ -218,20 +266,24 @@ export function registrarRestringido({ herramienta, moodle, resolverCurso, confi
 
   herramienta(
     "restringido_ver_preguntas",
-    "MODO RESTRINGIDO: muestra las preguntas de una página de tu intento en curso con lo que tienes marcado. NO resuelve ni sugiere.",
+    "MODO RESTRINGIDO (ciego): estructura de una página del intento en curso (números, tipos, letras de las opciones y qué está marcado). NO devuelve el enunciado ni el texto de las opciones: el estudiante los lee en Moodle.",
     { intento: z.number().int(), pagina: z.number().int().min(0).default(0) },
     async ({ intento, pagina = 0 }) => {
       const r = await moodle().llamar("mod_quiz_get_attempt_data", { attemptid: intento, page: pagina });
-      const partes = [`# Intento ${intento} · página ${pagina + 1}${r.nextpage >= 0 ? ` (hay más: página ${r.nextpage + 1})` : " (última)"}`, NO_RESOLVER];
-      for (const q of r.questions ?? []) partes.push("", mostrarPregunta(q, parsearPreguntaViva(q.html)));
-      partes.push("", "Para marcar: restringido_marcar con intento, pregunta (slot) y la respuesta que diga el estudiante (letra, texto, o \"1=…; 2=…\" en emparejamiento).");
+      const partes = [
+        `# Intento ${intento} · página ${pagina + 1}${r.nextpage >= 0 ? ` (hay más: página ${r.nextpage + 1})` : " (última)"}`,
+        `El enunciado y las opciones están ocultos para el asistente. El estudiante los lee en Moodle: ${moodle().url}/mod/quiz/attempt.php?attempt=${intento}&page=${pagina}`,
+        NO_RESOLVER,
+      ];
+      for (const q of r.questions ?? []) partes.push("", vistaCiega(q, parsearPreguntaViva(q.html)));
+      partes.push("", "Para marcar: restringido_marcar con intento, pregunta (slot) y lo que diga el estudiante (letra, varias letras separadas por comas, \"1=…; 2=…\" en emparejamiento, o texto libre).");
       return cab(partes.join("\n"));
     },
   );
 
   herramienta(
     "restringido_marcar",
-    "MODO RESTRINGIDO: guarda en tu intento EXACTAMENTE la respuesta que indique el estudiante (no la elige la IA). Se puede cambiar mientras el intento esté abierto.",
+    "MODO RESTRINGIDO (ciego): guarda en tu intento EXACTAMENTE la respuesta que indique el estudiante (no la elige la IA). Confirma solo la letra marcada, nunca el texto de la opción. Se puede cambiar mientras el intento esté abierto.",
     {
       intento: z.number().int(),
       pregunta: z.number().int().describe("Número de slot de la pregunta (aparece en restringido_ver_preguntas)"),
