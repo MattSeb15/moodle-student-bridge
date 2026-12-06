@@ -65,6 +65,10 @@ The tool names are in Spanish, but Claude understands requests in any language.
 
 Courses and assignments can be referenced by id or by part of their name (`"physics"`, `"guide 6"`).
 
+## Widgets
+
+In clients that support [MCP Apps](https://github.com/modelcontextprotocol/ext-apps) (Claude, ChatGPT, VS Code…), the timeline, calendar, courses, participants, grades and assignment tools open an interactive, Moodle-like view with a **📤 Submit in Moodle** button. Other clients get the same text as before. See [docs/WIDGETS.md](docs/WIDGETS.md).
+
 ## Quick commands
 
 Prompts that combine several tools. In Claude they show up as shortcuts:

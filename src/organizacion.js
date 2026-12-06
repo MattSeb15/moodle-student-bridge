@@ -164,8 +164,24 @@ export function registrarOrganizacion({ herramienta, moodle, resolverCurso, remo
           "Google Calendar → Otros calendarios → + → Desde URL. ⚠ Este enlace permite ver tu calendario: no lo compartas.",
         );
       }
-      return partes.join("\n");
+      const datos = {
+        dias,
+        curso: c?.fullname ?? null,
+        calendario: `${m.url}/calendar/view.php?view=month`,
+        eventos: eventos.map((e) => ({
+          nombre: nombreEvento(e),
+          curso: porId.get(e.courseid) ? nombreMateria(porId.get(e.courseid)) : "",
+          tipo: categoriaEvento(e),
+          etiqueta: (TIPO_EVENTO[e.eventtype] ?? e.eventtype ?? "").replace(/^\P{L}+/u, ""),
+          inicio: e.timestart,
+          duracion: e.timeduration || 0,
+          lugar: e.location || null,
+          url: `${m.url}/calendar/view.php?view=day&time=${e.timestart}`,
+        })),
+      };
+      return { texto: partes.join("\n"), datos };
     },
+    { ui: "calendario" },
   );
 
   herramienta(
@@ -180,10 +196,20 @@ export function registrarOrganizacion({ herramienta, moodle, resolverCurso, remo
         .filter((g) => porId.has(g.courseid))
         .map((g) => ({ ...g, curso: porId.get(g.courseid), num: g.rawgrade == null || g.rawgrade === "" ? null : Number(g.rawgrade) }))
         .sort((a, b) => (a.num ?? Infinity) - (b.num ?? Infinity));
-      if (!filas.length) return "No hay calificaciones visibles todavía.";
       const conNota = filas.filter((f) => f.num != null);
       const promedio = conNota.length ? conNota.reduce((s, f) => s + f.num, 0) / conNota.length : null;
-      return [
+      const datos = {
+        promedio,
+        materias: filas.map((f) => ({
+          materia: nombreMateria(f.curso),
+          nota: f.grade && f.grade !== "-" ? f.grade : null,
+          num: f.num,
+          puesto: f.rank ?? null,
+          url: `${m.url}/grade/report/user/index.php?id=${f.courseid}`,
+        })),
+      };
+      if (!filas.length) return { texto: "No hay calificaciones visibles todavía.", datos };
+      const texto = [
         "# Resumen de notas",
         ...filas.map((f) => `- ${nombreMateria(f.curso)}: ${f.grade && f.grade !== "-" ? f.grade : "sin nota"}${f.rank ? ` · puesto ${f.rank}` : ""}`),
         "",
@@ -193,7 +219,9 @@ export function registrarOrganizacion({ herramienta, moodle, resolverCurso, remo
       ]
         .filter(Boolean)
         .join("\n");
+      return { texto, datos };
     },
+    { ui: "notas" },
   );
 
   herramienta(

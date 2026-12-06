@@ -52,6 +52,10 @@ Cursos y tareas se pueden indicar por id o por parte del nombre (`"fisica"`, `"s
 Ejemplos rápidos: *"¿Qué tengo pendiente esta semana?"*, *"Revisa la tarea del proyecto de Física y hazme
 un plan según la rúbrica"*, *"Lee el PDF de Leyes de Kepler y resúmelo"*, *"¿Cómo voy en Física?"*, *"¿Con quién me tocó el grupo de Cálculo?"*.
 
+## Widgets
+
+En los clientes que soportan [MCP Apps](https://github.com/modelcontextprotocol/ext-apps) (Claude, ChatGPT, VS Code…), la línea de tiempo, el calendario, los cursos, los participantes, las calificaciones y la tarea se abren en una vista interactiva parecida a Moodle, con el botón **📤 Entregar en Moodle**. Los demás clientes reciben el mismo texto de siempre. Ver [docs/WIDGETS.md](docs/WIDGETS.md).
+
 ## Comandos rápidos
 
 Prompts que combinan varias herramientas. En Claude aparecen como atajos:

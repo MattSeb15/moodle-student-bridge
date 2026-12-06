@@ -1,0 +1,556 @@
+// Widgets (MCP Apps): vistas interactivas que algunos clientes (Claude, ChatGPT, VS Code…) muestran
+// dentro del chat. Cada herramienta con widget sigue devolviendo su texto de siempre, así que los
+// clientes sin MCP Apps no pierden nada; el widget solo recibe además `structuredContent`.
+//
+//  - Sin peticiones de red desde el widget (CSP vacía): todo llega en el resultado de la herramienta.
+//  - Los enlaces se abren con `openLink` del cliente (el estudiante entra a Moodle con su sesión).
+//  - Ningún widget toca cuestionarios: solo se muestran fechas, como en el texto.
+
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { RESOURCE_MIME_TYPE, RESOURCE_URI_META_KEY, registerAppResource } from "@modelcontextprotocol/ext-apps/server";
+import { htmlATexto } from "./moodle.js";
+
+export const UI = Object.fromEntries(
+  ["vencimientos", "notas", "cursos", "calendario", "participantes", "calificaciones", "tarea"].map((c) => [c, `ui://moodle-student-bridge/${c}.html`]),
+);
+
+/** `_meta` de una herramienta con widget (clave nueva y la antigua, para clientes que aún la usan). */
+export function metaUi(clave) {
+  const uri = UI[clave];
+  if (!uri) throw new Error(`Widget desconocido: ${clave}`);
+  return { ui: { resourceUri: uri }, [RESOURCE_URI_META_KEY]: uri };
+}
+
+/** Aplica `fn` a cada texto de un objeto (para quitar el token o anonimizar también los datos del widget). */
+export function sanear(valor, fn) {
+  if (typeof valor === "string") return fn(valor);
+  if (Array.isArray(valor)) return valor.map((v) => sanear(v, fn));
+  if (valor && typeof valor === "object") return Object.fromEntries(Object.entries(valor).map(([k, v]) => [k, sanear(v, fn)]));
+  return valor;
+}
+
+// ------------------------------------------------------------------ datos
+
+const MAX_RETRO = 4000;
+const limpio = (html) => (html ? htmlATexto(html).trim().slice(0, MAX_RETRO) || null : null);
+const valor = (t) => {
+  const v = htmlATexto(t ?? "").trim();
+  return v && v !== "-" ? v : null;
+};
+
+/** Enlace de un archivo de Moodle que se abre con la sesión del navegador (sin token). */
+export const enlaceNavegador = (fileurl) => (fileurl ? fileurl.replace("/webservice/pluginfile.php", "/pluginfile.php").replace(/[?&]token=[^&]*/g, "") : null);
+
+/**
+ * Árbol del libro de calificaciones (gradereport_user_get_grade_items) como en el informe de Moodle:
+ * categorías con sus actividades y su total. Las categorías traen `iteminstance` = id de la categoría y
+ * `parentcategoryid`; las actividades, `categoryid`. El orden de Moodle ya es el del informe.
+ */
+export function arbolNotas(items, urlMoodle) {
+  const cats = new Map();
+  const raiz = { tipo: "categoria", nombre: null, hijos: [], total: null };
+  let idRaiz = null;
+  for (const i of items) {
+    if (i.itemtype === "category") cats.set(i.iteminstance, { tipo: "categoria", nombre: i.itemname || "Categoría", padre: i.parentcategoryid ?? null, hijos: [], total: null, puesto: false });
+    if (i.itemtype === "course") idRaiz = i.iteminstance;
+  }
+  const nodo = (id) => (id == null || id === idRaiz || !cats.has(id) ? raiz : cats.get(id));
+  const colocar = (id) => {
+    const n = nodo(id);
+    if (n === raiz || n.puesto) return n;
+    n.puesto = true;
+    colocar(n.padre).hijos.push(n);
+    return n;
+  };
+  const cifras = (i) => ({
+    ponderacion: valor(i.weightformatted),
+    nota: valor(i.gradeformatted),
+    rango: valor(i.rangeformatted),
+    porcentaje: valor(i.percentageformatted),
+  });
+  let total = null;
+  for (const i of items) {
+    if (i.itemtype === "course") total = cifras(i);
+    else if (i.itemtype === "category") colocar(i.iteminstance).total = cifras(i);
+    else
+      colocar(i.categoryid).hijos.push({
+        tipo: "item",
+        nombre: i.itemname || "(sin nombre)",
+        modulo: i.itemmodule ?? null,
+        ...cifras(i),
+        retro: limpio(i.feedback),
+        url: i.cmid && i.itemmodule ? `${urlMoodle}/mod/${i.itemmodule}/view.php?id=${i.cmid}` : null,
+      });
+  }
+  const sinInternos = (n) => (n.tipo === "categoria" ? { tipo: n.tipo, nombre: n.nombre, total: n.total, hijos: n.hijos.map(sinInternos) } : n);
+  return { total, arbol: raiz.hijos.map(sinInternos) };
+}
+
+// ------------------------------------------------------------------ HTML
+
+let biblioteca;
+/**
+ * La librería del lado del widget (clase App de @modelcontextprotocol/ext-apps, con sus dependencias)
+ * se incrusta en el HTML: así no hace falta paso de compilación ni permitir dominios externos en la CSP.
+ */
+function bibliotecaApp() {
+  if (biblioteca) return biblioteca;
+  const require = createRequire(import.meta.url);
+  const ruta = require.resolve("@modelcontextprotocol/ext-apps/app-with-deps");
+  const codigo = readFileSync(ruta, "utf8");
+  const m = codigo.match(/export\s*\{([^}]*)\};?\s*$/);
+  if (!m) throw new Error("No pude leer las exportaciones de ext-apps/app-with-deps");
+  const exportados = Object.fromEntries(
+    m[1].split(",").map((par) => {
+      const [local, nombre] = par.trim().split(/\s+as\s+/);
+      return [nombre ?? local, local];
+    }),
+  );
+  const quiero = ["App", "applyDocumentTheme", "applyHostStyleVariables", "applyHostFonts"];
+  const faltan = quiero.filter((n) => !exportados[n]);
+  if (faltan.length) throw new Error(`ext-apps no exporta: ${faltan.join(", ")}`);
+  biblioteca = `${codigo.slice(0, m.index)}\nconst MCPAPPS = { ${quiero.map((n) => `${n}: ${exportados[n]}`).join(", ")} };\n`;
+  return biblioteca;
+}
+
+// Aspecto inspirado en Moodle (tema Boost: azul marino, tablas claras, filas de estado en verde),
+// pero más legible: menos columnas, textos completos y colores según la urgencia o la nota.
+const ESTILOS = `
+:root {
+  color-scheme: light;
+  --fondo: #ffffff; --panel: #f5f6f8; --texto: #1d2125; --suave: #5f6872; --borde: #dee2e6;
+  --primario: #1f3a8a; --primario-texto: #ffffff; --enlace: #1d4ed8;
+  --exito: #d1e7dd; --exito-fuerte: #0f5132; --peligro: #f8d7da; --peligro-fuerte: #b02a37;
+  --aviso: #fff3cd; --aviso-fuerte: #8a5a00; --info: #dbe7ff;
+  --entregas: #e8590c; --examenes: #7048e8; --clases: #0c8599; --otros: #1c7ed6;
+  --radio: 8px;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --fondo: #1f2023; --panel: #2a2c30; --texto: #e8e9eb; --suave: #a4a9b0; --borde: #3d4046;
+  --primario: #8fb0ff; --primario-texto: #10172a; --enlace: #9db8ff;
+  --exito: #1e3a2b; --exito-fuerte: #8fd6a8; --peligro: #45242a; --peligro-fuerte: #ff9aa5;
+  --aviso: #3f3417; --aviso-fuerte: #f2c66d; --info: #23304d;
+}
+* { box-sizing: border-box; }
+body { margin: 0; padding: 12px; background: var(--fondo); color: var(--texto);
+  font: 14px/1.45 var(--font-sans, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif); }
+h1 { font-size: 18px; margin: 0; font-weight: 700; }
+h2 { font-size: 15px; margin: 18px 0 8px; font-weight: 600; }
+.cabecera { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-bottom: 10px; }
+.sub { color: var(--suave); font-size: 12.5px; }
+.panel { background: var(--panel); border-radius: var(--radio); padding: 12px; }
+.vacio { padding: 22px; text-align: center; color: var(--suave); }
+button, .boton { font: inherit; font-size: 13px; cursor: pointer; padding: 6px 12px; border-radius: 6px;
+  border: 1px solid var(--borde); background: var(--fondo); color: var(--texto); white-space: nowrap; }
+button.principal { background: var(--primario); color: var(--primario-texto); border-color: transparent; font-weight: 600; }
+button.enlace { border: 0; background: none; padding: 0; color: var(--enlace); text-align: left; white-space: normal; font-size: inherit; }
+button.enlace:hover { text-decoration: underline; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--primario); outline-offset: 2px; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chips button[aria-pressed="true"] { background: var(--primario); color: var(--primario-texto); border-color: transparent; }
+input[type="search"] { font: inherit; padding: 6px 10px; border-radius: 6px; border: 1px solid var(--borde); background: var(--fondo); color: var(--texto); min-width: 0; }
+.etiqueta { font-size: 10.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--suave); }
+.pastilla { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 999px; background: var(--panel); white-space: nowrap; }
+.pastilla.peligro { background: var(--peligro); color: var(--peligro-fuerte); }
+.pastilla.aviso { background: var(--aviso); color: var(--aviso-fuerte); }
+.pastilla.exito { background: var(--exito); color: var(--exito-fuerte); }
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; font-size: 12.5px; font-weight: 700; padding: 8px; border-bottom: 2px solid var(--borde); }
+td { padding: 8px; border-bottom: 1px solid var(--borde); vertical-align: middle; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+details summary { cursor: pointer; color: var(--enlace); font-size: 13px; }
+.texto { white-space: pre-wrap; overflow-wrap: anywhere; }
+.avatar { width: 30px; height: 30px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 11.5px; font-weight: 700;
+  flex: none; color: #fff; }
+.fila { display: flex; gap: 10px; align-items: center; }
+@media (max-width: 560px) { .ancho { display: none; } body { padding: 8px; } }
+`;
+
+/** Código común: conecta con el cliente, aplica su tema y abre enlaces. */
+const COMUN = `
+const { App, applyDocumentTheme, applyHostFonts } = MCPAPPS;
+const raiz = document.getElementById("raiz");
+const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const DIA = 86400;
+const ahora = () => Math.floor(Date.now() / 1000);
+const fechaLarga = (ts) => new Date(ts * 1000).toLocaleString("es", { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" });
+const fechaDia = (ts) => new Date(ts * 1000).toLocaleDateString("es", { weekday: "long", day: "numeric", month: "long" });
+const hora = (ts) => new Date(ts * 1000).toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit" });
+function duracion(seg) {
+  const s = Math.abs(seg);
+  if (s < 3600) return Math.max(1, Math.round(s / 60)) + " min";
+  if (s < DIA) return Math.round(s / 3600) + " h";
+  const d = Math.floor(s / DIA), h = Math.round((s % DIA) / 3600);
+  return d + (d === 1 ? " día" : " días") + (d < 3 && h ? " " + h + " h" : "");
+}
+const cuando = (ts) => (ts < ahora() ? "venció hace " + duracion(ahora() - ts) : "faltan " + duracion(ts - ahora()));
+const hace = (ts) => (ts ? "hace " + duracion(ahora() - ts) : "nunca");
+const boton = (url, texto, principal) => url ? '<button class="' + (principal ? "principal" : "") + '" data-url="' + esc(url) + '">' + texto + "</button>" : "";
+const enlace = (url, texto) => url ? '<button class="enlace" data-url="' + esc(url) + '">' + esc(texto) + "</button>" : esc(texto);
+function tono(texto) { let h = 0; for (const c of String(texto)) h = (h * 31 + c.codePointAt(0)) >>> 0; return h; }
+function iniciales(nombre) { return (String(nombre).match(/\\p{L}+/gu) ?? ["?"]).slice(0, 2).map((p) => p[0]).join("").toUpperCase(); }
+function avatar(nombre) {
+  const colores = ["#1f6feb", "#0f9d8a", "#7048e8", "#d9480f", "#c2255c", "#2f9e44", "#5c7cfa", "#e67700"];
+  return '<span class="avatar" style="background:' + colores[tono(nombre) % colores.length] + '" aria-hidden="true">' + esc(iniciales(nombre)) + "</span>";
+}
+const app = new App({ name: "moodle-student-bridge", version: "1" });
+function tema(ctx) {
+  if (!ctx) return;
+  if (ctx.theme) applyDocumentTheme(ctx.theme);
+  if (ctx.styles?.css?.fonts) applyHostFonts(ctx.styles.css.fonts);
+}
+async function abrir(url) {
+  try { await app.openLink({ url }); } catch { window.open(url, "_blank", "noopener"); }
+}
+let datos = null;
+raiz.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-url]");
+  if (b) { e.preventDefault(); abrir(b.dataset.url); return; }
+  const a = e.target.closest("[data-accion]");
+  if (a && typeof accion === "function") accion(a.dataset.accion, a.dataset.valor, a);
+});
+raiz.addEventListener("input", (e) => { if (typeof alEscribir === "function") alEscribir(e.target); });
+app.onhostcontextchanged = (ctx) => tema(ctx);
+app.ontoolresult = (r) => {
+  if (r.isError || !r.structuredContent) {
+    raiz.innerHTML = '<div class="vacio texto">' + esc(r.content?.find((c) => c.type === "text")?.text ?? "Sin datos.") + "</div>";
+    return;
+  }
+  datos = r.structuredContent;
+  pintar();
+};
+if (window.matchMedia?.("(prefers-color-scheme: dark)").matches) document.documentElement.dataset.theme = "dark";
+app.connect().then(() => tema(app.getHostContext())).catch(() => {});
+`;
+
+/** Línea de tiempo de vencimientos, agrupada por día como en el bloque "Línea de tiempo" de Moodle. */
+const VENCIMIENTOS = `
+let filtro = "pendientes";
+const ICONO = { Tarea: "📝", Cuestionario: "❓", Foro: "💬", Asistencia: "🏫" };
+function accion(a, v) { if (a === "filtro") { filtro = v; pintar(); } }
+function urgencia(e) {
+  if (!e.pendiente) return ["exito", "hecho"];
+  const d = e.vence - ahora();
+  return [d < 0 || d < 2 * DIA ? "peligro" : d < 5 * DIA ? "aviso" : "", cuando(e.vence)];
+}
+function pintar() {
+  const t = ahora();
+  const lista = datos.eventos.filter((e) => filtro === "todo" || (filtro === "pendientes" ? e.pendiente : e.vence < t && e.pendiente));
+  const pendientes = datos.eventos.filter((e) => e.pendiente && e.vence >= t).length;
+  const vencidas = datos.eventos.filter((e) => e.pendiente && e.vence < t).length;
+  const chip = (v, txt) => '<button data-accion="filtro" data-valor="' + v + '" aria-pressed="' + (filtro === v) + '">' + txt + "</button>";
+  let html = '<div class="cabecera"><div><h1>Línea de tiempo</h1><div class="sub">' + pendientes + " por entregar en los próximos " +
+    esc(datos.dias) + " días" + (vencidas ? " · " + vencidas + " vencidas" : "") + '</div></div><div class="chips">' +
+    chip("pendientes", "Pendientes") + chip("vencidas", "Vencidas") + chip("todo", "Todo") + "</div></div>";
+  if (!lista.length) html += '<div class="panel vacio">Nada por aquí. 🎉</div>';
+  let dia = "";
+  for (const e of lista) {
+    const d = fechaDia(e.vence);
+    if (d !== dia) { html += (dia ? "</table>" : "") + "<h2>" + esc(d) + "</h2><table>"; dia = d; }
+    const [clase, estado] = urgencia(e);
+    html += "<tr><td class=\\"num\\" style=\\"width:56px\\">" + esc(hora(e.vence)) + "</td><td>" +
+      '<div class="fila"><span aria-hidden="true">' + (ICONO[e.tipo] ?? "📌") + "</span><div>" + enlace(e.url, e.nombre) +
+      '<div class="sub">' + esc(e.tipo) + " · " + esc(e.curso) + "</div></div></div></td>" +
+      '<td class="num"><span class="pastilla ' + clase + '">' + esc(estado) + "</span></td>" +
+      '<td class="num">' + (e.entregar && e.pendiente ? boton(e.entregar, "📤 Entregar en Moodle", true) : e.pendiente && e.accion ? boton(e.url, esc(e.accion)) : "") + "</td></tr>";
+  }
+  raiz.innerHTML = html + (dia ? "</table>" : "");
+}
+`;
+
+/** Resumen de notas: como el "Resumen de calificaciones" de Moodle, de la más baja a la más alta. */
+const NOTAS = `
+function pintar() {
+  const conNota = datos.materias.filter((m) => m.num != null);
+  const baja = conNota[0];
+  let html = '<div class="cabecera"><div><h1>Resumen de calificaciones</h1><div class="sub">Total que muestra Moodle ahora; puede no incluir actividades sin calificar.</div></div>' +
+    '<div class="panel" style="text-align:right"><div class="etiqueta">Promedio simple</div><strong style="font-size:20px">' +
+    (datos.promedio != null ? esc(datos.promedio.toLocaleString("es", { minimumFractionDigits: 2, maximumFractionDigits: 2 })) : "—") + '</strong><div class="sub">' + conNota.length + " de " + datos.materias.length + " con nota</div></div></div>";
+  if (!datos.materias.length) { raiz.innerHTML = html + '<div class="panel vacio">No hay calificaciones visibles todavía.</div>'; return; }
+  const puestos = datos.materias.some((m) => m.puesto);
+  html += '<table><tr><th>Curso</th><th class="num">Calificación</th>' + (puestos ? '<th class="num ancho">Puesto</th>' : "") + "<th></th></tr>";
+  for (const m of datos.materias) {
+    html += "<tr><td>" + enlace(m.url, m.materia) + (m === baja ? ' <span class="pastilla peligro">la más baja</span>' : "") + "</td>" +
+      '<td class="num"><strong>' + esc(m.nota ?? "—") + "</strong></td>" + (puestos ? '<td class="num ancho">' + esc(m.puesto ?? "") + "</td>" : "") +
+      '<td class="num">' + boton(m.url, "Ver detalle") + "</td></tr>";
+  }
+  raiz.innerHTML = html + "</table>";
+}
+`;
+
+/** Mis cursos: tarjetas con un dibujo geométrico de color, como la vista de tarjetas de Moodle. */
+const CURSOS = `
+let busqueda = "";
+function alEscribir(el) { if (el.id === "buscar") { busqueda = el.value.toLowerCase(); pintarLista(); } }
+function dibujo(id) {
+  const colores = ["#74b9ff", "#0984e3", "#00b894", "#b2bec3", "#a29bfe", "#81ecec", "#6c5ce7", "#fdcb6e", "#fd79a8", "#55efc4"];
+  const base = colores[tono("c" + id) % colores.length];
+  let semilla = tono("s" + id) || 1;
+  const azar = () => ((semilla = (semilla * 16807) % 2147483647) / 2147483647);
+  let tri = "";
+  for (let f = 0; f < 3; f++) for (let c = 0; c < 9; c++) {
+    const x = c * 40 - (f % 2) * 20, y = f * 34;
+    const arriba = (c + f) % 2 === 0;
+    const p = arriba ? [x, y + 34, x + 20, y, x + 40, y + 34] : [x, y, x + 20, y + 34, x + 40, y];
+    tri += '<polygon points="' + p.join(",") + '" fill="' + (azar() > .5 ? "#fff" : "#000") + '" fill-opacity="' + (0.04 + azar() * 0.14).toFixed(2) + '"/>';
+  }
+  return '<svg viewBox="0 0 320 100" preserveAspectRatio="xMidYMid slice" width="100%" height="84" aria-hidden="true" style="display:block;background:' + base + '">' + tri + "</svg>";
+}
+function pintar() {
+  raiz.innerHTML = '<div class="cabecera"><div><h1>Mis cursos</h1><div class="sub">' + datos.cursos.length + ' cursos</div></div>' +
+    '<input type="search" id="buscar" placeholder="Buscar curso" aria-label="Buscar curso"></div><div id="lista"></div>';
+  pintarLista();
+}
+function pintarLista() {
+  const lista = datos.cursos.filter((c) => !busqueda || (c.nombre + " " + c.corto).toLowerCase().includes(busqueda));
+  document.getElementById("lista").innerHTML = lista.length
+    ? '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px">' + lista.map((c) =>
+        '<div class="panel" style="padding:0;overflow:hidden;display:flex;flex-direction:column">' + dibujo(c.id) +
+        '<div style="padding:10px 12px;display:grid;gap:4px;flex:1">' + enlace(c.url, c.nombre) +
+        '<div class="sub">' + esc(c.corto) + "</div>" +
+        (c.progreso != null ? '<div role="progressbar" aria-valuenow="' + c.progreso + '" aria-valuemin="0" aria-valuemax="100" aria-label="Progreso" style="height:6px;border-radius:3px;background:var(--borde)"><div style="height:100%;width:' + c.progreso + '%;border-radius:3px;background:var(--primario)"></div></div><div class="sub">' + c.progreso + "% completado</div>" : "") +
+        (c.ultimoAcceso ? '<div class="sub">Último acceso ' + esc(hace(c.ultimoAcceso)) + "</div>" : "") +
+        "</div></div>").join("") + "</div>"
+    : '<div class="panel vacio">No hay cursos que coincidan.</div>';
+}
+`;
+
+/** Calendario del mes, como la vista mensual de Moodle; en pantallas angostas, agenda por días. */
+const CALENDARIO = `
+const COLOR = { entregas: "var(--entregas)", examenes: "var(--examenes)", clases: "var(--clases)", otros: "var(--otros)" };
+const NOMBRE = { entregas: "Entregas", examenes: "Cuestionarios", clases: "Clases", otros: "Otros" };
+let mes = null, elegido = null, tipo = "todo";
+function accion(a, v) {
+  if (a === "mes") { mes = new Date(mes.getFullYear(), mes.getMonth() + Number(v), 1); elegido = null; }
+  if (a === "evento") elegido = Number(v);
+  if (a === "tipo") { tipo = v; elegido = null; }
+  pintar();
+}
+const punto = (t) => '<span aria-hidden="true" style="display:inline-block;width:9px;height:9px;border-radius:50%;border:2px solid ' + COLOR[t] + ';flex:none"></span>';
+function detalle(e) {
+  if (!e) return "";
+  return '<div class="panel" style="margin-top:12px"><div class="fila" style="align-items:flex-start">' + punto(e.tipo) + '<div style="flex:1"><strong>' + esc(e.nombre) + "</strong>" +
+    '<div class="sub">' + esc(e.etiqueta) + (e.curso ? " · " + esc(e.curso) : "") + "</div><div>" + esc(fechaLarga(e.inicio)) +
+    (e.duracion ? " · " + esc(duracion(e.duracion)) : "") + (e.lugar ? " · 📍 " + esc(e.lugar) : "") + "</div></div>" + boton(e.url, "Abrir en Moodle") + "</div></div>";
+}
+function pintar() {
+  const eventos = datos.eventos.map((e, i) => ({ ...e, i })).filter((e) => tipo === "todo" || e.tipo === tipo);
+  if (!mes) { const d = new Date(); mes = new Date(d.getFullYear(), d.getMonth(), 1); }
+  const angosto = window.innerWidth < 560;
+  const tipos = [...new Set(datos.eventos.map((e) => e.tipo))];
+  const chip = (v, txt) => '<button data-accion="tipo" data-valor="' + v + '" aria-pressed="' + (tipo === v) + '">' + (v !== "todo" ? punto(v) + " " : "") + txt + "</button>";
+  let html = '<div class="cabecera"><div><h1>Calendario</h1><div class="sub">' + (datos.curso ? esc(datos.curso) + " · " : "Todos los cursos · ") + "próximos " + esc(datos.dias) + " días</div></div>" +
+    '<div class="chips">' + chip("todo", "Todo") + tipos.map((t) => chip(t, NOMBRE[t] ?? t)).join("") + "</div></div>";
+  if (angosto) {
+    let dia = "";
+    html += eventos.length ? "" : '<div class="panel vacio">No hay eventos en ese período.</div>';
+    for (const e of eventos) {
+      const d = fechaDia(e.inicio);
+      if (d !== dia) { html += "<h2>" + esc(d) + "</h2>"; dia = d; }
+      html += '<div class="fila" style="padding:6px 0;border-bottom:1px solid var(--borde)">' + punto(e.tipo) + '<span class="num" style="width:44px">' + esc(hora(e.inicio)) +
+        '</span><div style="flex:1"><button class="enlace" data-accion="evento" data-valor="' + e.i + '">' + esc(e.nombre) + '</button><div class="sub">' + esc(e.curso) + "</div></div></div>";
+      if (elegido === e.i) html += detalle(e);
+    }
+    raiz.innerHTML = html;
+    return;
+  }
+  const anterior = new Date(mes.getFullYear(), mes.getMonth() - 1, 1), siguiente = new Date(mes.getFullYear(), mes.getMonth() + 1, 1);
+  const nombreMes = (d, conAnio) => d.toLocaleDateString("es", conAnio ? { month: "long", year: "numeric" } : { month: "long" });
+  html += '<div class="cabecera"><button class="enlace" data-accion="mes" data-valor="-1">◂ ' + esc(nombreMes(anterior)) + '</button><h2 style="margin:0">' +
+    esc(nombreMes(mes, true)) + '</h2><button class="enlace" data-accion="mes" data-valor="1">' + esc(nombreMes(siguiente)) + " ▸</button></div>";
+  const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
+  const inicio = new Date(mes); inicio.setDate(1 - ((mes.getDay() + 6) % 7));
+  html += '<table style="table-layout:fixed"><tr>' + ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"].map((d) => "<th>" + d + "</th>").join("") + "</tr>";
+  for (let s = 0; s < 6; s++) {
+    const lunes = new Date(inicio); lunes.setDate(inicio.getDate() + s * 7);
+    if (s > 3 && lunes.getMonth() !== mes.getMonth()) break;
+    html += "<tr>";
+    for (let d = 0; d < 7; d++) {
+      const dia = new Date(lunes); dia.setDate(lunes.getDate() + d);
+      const fuera = dia.getMonth() !== mes.getMonth();
+      const delDia = eventos.filter((e) => { const x = new Date(e.inicio * 1000); return x.getFullYear() === dia.getFullYear() && x.getMonth() === dia.getMonth() && x.getDate() === dia.getDate(); });
+      const esHoy = dia.getTime() === hoy.getTime();
+      html += '<td style="height:92px;padding:4px 6px;border:1px solid var(--borde);' + (fuera ? "opacity:.45;" : "") + '">' +
+        '<div style="margin-bottom:2px">' + (esHoy ? '<span style="display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--primario);color:var(--primario-texto);font-weight:700">' + dia.getDate() + "</span>" : dia.getDate()) + "</div>" +
+        delDia.slice(0, 3).map((e) => '<button class="enlace fila" style="gap:4px;font-size:12px;width:100%;color:var(--texto)" title="' + esc(e.nombre) + '" data-accion="evento" data-valor="' + e.i + '">' + punto(e.tipo) +
+          '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(e.nombre) + "</span></button>").join("") +
+        (delDia.length > 3 ? '<div class="sub">+' + (delDia.length - 3) + " más</div>" : "") + "</td>";
+    }
+    html += "</tr>";
+  }
+  html += "</table>";
+  html += elegido != null ? detalle(eventos.find((e) => e.i === elegido)) : '<div class="sub" style="margin-top:8px">Toca un evento para ver el detalle. ' + boton(datos.calendario, "Abrir el calendario en Moodle") + "</div>";
+  raiz.innerHTML = html;
+}
+window.addEventListener("resize", () => datos && pintar());
+`;
+
+/** Participantes: tabla como la de Moodle, con búsqueda y filtro por rol. */
+const PARTICIPANTES = `
+let busqueda = "", rol = "todos";
+function accion(a, v) { if (a === "rol") { rol = v; pintarTabla(); pintar.chips(); } }
+function alEscribir(el) { if (el.id === "buscar") { busqueda = el.value.toLowerCase(); pintarTabla(); } }
+function pintar() {
+  raiz.innerHTML = '<div class="cabecera"><div><h1>' + esc(datos.curso) + '</h1><div class="sub">Participantes' + (datos.grupo ? " · grupo " + esc(datos.grupo) : "") +
+    '</div></div><input type="search" id="buscar" placeholder="Buscar por nombre" aria-label="Buscar por nombre"></div><div class="chips" id="chips"></div><p class="sub" id="cuenta"></p><div id="tabla"></div>';
+  pintar.chips();
+  pintarTabla();
+}
+pintar.chips = () => {
+  const chip = (v, txt, n) => '<button data-accion="rol" data-valor="' + v + '" aria-pressed="' + (rol === v) + '">' + txt + " (" + n + ")</button>";
+  document.getElementById("chips").innerHTML = chip("todos", "Todos", datos.profesores.length + datos.estudiantes.length) +
+    chip("profesores", "Profesores", datos.profesores.length) + chip("estudiantes", "Estudiantes", datos.estudiantes.length);
+};
+function pintarTabla() {
+  const lista = [...(rol !== "estudiantes" ? datos.profesores : []), ...(rol !== "profesores" ? datos.estudiantes : [])]
+    .filter((p) => !busqueda || p.nombre.toLowerCase().includes(busqueda));
+  const correos = lista.some((p) => p.correo);
+  document.getElementById("cuenta").textContent = lista.length + " participantes encontrados";
+  document.getElementById("tabla").innerHTML = lista.length
+    ? '<table><tr><th>Nombre</th><th>Roles</th><th class="ancho">Grupos</th><th>Último acceso al curso</th>' + (correos ? '<th class="ancho">Correo</th>' : "") + "</tr>" +
+      lista.map((p) => '<tr><td><div class="fila">' + avatar(p.nombre) + "<strong>" + esc(p.nombre) + "</strong>" + (p.tu ? ' <span class="pastilla exito">tú</span>' : "") + "</div></td><td>" +
+        esc(p.roles.join(", ") || "sin rol") + '</td><td class="ancho">' + esc(p.grupos.join(", ") || "—") + "</td><td>" + esc(hace(p.acceso)) + "</td>" +
+        (correos ? '<td class="ancho">' + esc(p.correo ?? "") + "</td>" : "") + "</tr>").join("") + "</table>"
+    : '<div class="panel vacio">No hay participantes que coincidan.</div>';
+}
+`;
+
+/** Calificaciones de un curso: el informe de usuario de Moodle, por categorías y con la retroalimentación plegada. */
+const CALIFICACIONES = `
+const MODULO = { assign: "Tarea", quiz: "Cuestionario", forum: "Foro", attendance: "Asistencia", workshop: "Taller", lesson: "Lección" };
+const cerradas = new Set();
+function accion(a, v) { if (a === "plegar") { cerradas.has(v) ? cerradas.delete(v) : cerradas.add(v); pintar(); } }
+function color(p) {
+  const n = parseFloat(String(p ?? "").replace(",", "."));
+  if (Number.isNaN(n)) return "";
+  return n >= 70 ? "exito" : n >= 50 ? "aviso" : "peligro";
+}
+function filas(nodos, nivel, ruta) {
+  let h = "";
+  nodos.forEach((n, k) => {
+    const id = ruta + "." + k;
+    const sangria = "padding-left:" + (8 + nivel * 16) + "px";
+    if (n.tipo === "categoria") {
+      const abierta = !cerradas.has(id);
+      h += '<tr style="background:var(--panel)"><td colspan="5" style="' + sangria + '"><button class="enlace" style="color:var(--texto);font-weight:700" data-accion="plegar" data-valor="' + id +
+        '" aria-expanded="' + abierta + '">' + (abierta ? "▾ " : "▸ ") + esc(n.nombre) + "</button></td></tr>";
+      if (abierta) h += filas(n.hijos, nivel + 1, id);
+      if (n.total) h += '<tr><td style="' + sangria + '"><div class="etiqueta">Total</div><strong>' + esc(n.nombre) + '</strong></td><td class="num ancho">' + esc(n.total.ponderacion ?? "") +
+        '</td><td class="num"><strong>' + esc(n.total.nota ?? "—") + '</strong></td><td class="num ancho">' + esc(n.total.rango ?? "") + '</td><td class="num">' +
+        (n.total.porcentaje ? '<span class="pastilla ' + color(n.total.porcentaje) + '">' + esc(n.total.porcentaje) + "</span>" : "—") + "</td></tr>";
+    } else {
+      h += '<tr><td style="' + sangria + '"><div class="etiqueta">' + esc(MODULO[n.modulo] ?? n.modulo ?? "Ítem") + "</div>" + enlace(n.url, n.nombre) +
+        (n.retro ? '<details style="margin-top:4px"><summary>💬 Retroalimentación</summary><div class="panel texto" style="margin-top:6px">' + esc(n.retro) + "</div></details>" : "") +
+        '</td><td class="num ancho">' + esc(n.ponderacion ?? "") + '</td><td class="num">' + esc(n.nota ?? "—") + '</td><td class="num ancho">' + esc(n.rango ?? "") +
+        '</td><td class="num">' + (n.porcentaje ? '<span class="pastilla ' + color(n.porcentaje) + '">' + esc(n.porcentaje) + "</span>" : "—") + "</td></tr>";
+    }
+  });
+  return h;
+}
+function pintar() {
+  let html = '<div class="cabecera"><div><h1>' + esc(datos.curso) + '</h1><div class="sub">Informe de calificaciones</div></div>' +
+    (datos.total ? '<div class="panel" style="text-align:right"><div class="etiqueta">Total del curso</div><strong style="font-size:20px">' + esc(datos.total.nota ?? "—") +
+      '</strong><div class="sub">' + esc([datos.total.rango && "rango " + datos.total.rango, datos.total.porcentaje].filter(Boolean).join(" · ")) + "</div></div>" : "") + "</div>";
+  if (!datos.arbol.length) { raiz.innerHTML = html + '<div class="panel vacio">No hay calificaciones visibles en este curso.</div>'; return; }
+  html += '<table><tr><th>Ítem de calificación</th><th class="num ancho">Ponderación</th><th class="num">Calificación</th><th class="num ancho">Rango</th><th class="num">Porcentaje</th></tr>' +
+    filas(datos.arbol, 0, "r") + "</table>" + '<p style="text-align:right">' + boton(datos.url, "Ver en Moodle") + "</p>";
+  raiz.innerHTML = html;
+}
+`;
+
+/** Una tarea: fechas, enunciado, estado de la entrega y comentario del profesor, como la página de la tarea en Moodle. */
+const TAREA = `
+const ESTADO_COLOR = { submitted: "exito", draft: "aviso", reopened: "aviso", new: "" };
+function archivos(lista) {
+  return lista.map((f) => '<div class="fila">📄 ' + enlace(f.url, f.nombre) + (f.fecha ? ' <span class="sub">' + esc(fechaLarga(f.fecha)) + "</span>" : "") + "</div>").join("");
+}
+function fila(nombre, valor, clase) {
+  return valor ? '<tr><th style="width:34%;border-bottom:1px solid var(--borde)">' + nombre + '</th><td style="' + (clase ? "background:var(--" + clase + ")" : "") + '">' + valor + "</td></tr>" : "";
+}
+function tiempo(d) {
+  const e = d.entrega, limite = d.vence;
+  if (!limite) return null;
+  if (e?.clave === "submitted" && e.modificada) {
+    const dif = limite - e.modificada;
+    return ["exito", dif >= 0 ? "La tarea fue enviada " + duracion(dif) + " antes de la fecha límite" : "La tarea fue enviada " + duracion(-dif) + " tarde"];
+  }
+  const resta = limite - ahora();
+  return resta >= 0 ? [resta < 2 * DIA ? "peligro" : resta < 5 * DIA ? "aviso" : "", "Faltan " + duracion(resta)] : ["peligro", "La tarea está retrasada por " + duracion(-resta)];
+}
+function pintar() {
+  const d = datos, e = d.entrega, r = d.retro;
+  const largo = (d.enunciado ?? "").length > 900;
+  let html = '<div class="cabecera"><div class="fila"><span style="font-size:26px" aria-hidden="true">📝</span><div><h1>' + esc(d.nombre) + '</h1><div class="sub">' + esc(d.curso) +
+    "</div></div></div>" + '<div class="chips">' + boton(d.entregar, "📤 Entregar en Moodle", true) + boton(d.url, "Abrir en Moodle") + "</div></div>";
+  html += '<div class="panel"><div>' + (d.apertura ? "<strong>Apertura:</strong> " + esc(fechaLarga(d.apertura)) + "<br>" : "") +
+    (d.vence ? "<strong>Cierre:</strong> " + esc(fechaLarga(d.vence)) + "<br>" : "") + (d.corte ? "<strong>Fecha límite:</strong> " + esc(fechaLarga(d.corte)) : "") + "</div>" +
+    (d.enunciado ? '<hr style="border:0;border-top:1px solid var(--borde)">' + (largo ? '<details><summary>Ver enunciado completo</summary><div class="texto" style="margin-top:6px">' + esc(d.enunciado) + "</div></details>" : '<div class="texto">' + esc(d.enunciado) + "</div>") : "") +
+    (d.adjuntos.length ? '<div style="margin-top:8px">' + archivos(d.adjuntos) + "</div>" : "") + "</div>";
+  if (e) {
+    const t = tiempo(d);
+    html += "<h2>Estado de la entrega</h2><table>" +
+      fila("Estado de la entrega", esc(e.estado), ESTADO_COLOR[e.clave]) +
+      fila("Estado de la calificación", e.calificada == null ? "" : e.calificada ? "Calificado" : "Sin calificar", e.calificada ? "exito" : "") +
+      fila("Tiempo restante", t ? esc(t[1]) : "", t?.[0]) +
+      fila("¿Se puede entregar?", esc(e.disponibilidad)) +
+      fila("Última modificación", e.modificada ? esc(fechaLarga(e.modificada)) : "") +
+      fila("Archivos enviados", archivos(e.archivos)) +
+      fila("Texto en línea", e.texto ? '<details><summary>Ver texto</summary><div class="texto">' + esc(e.texto) + "</div></details>" : "") +
+      fila("Avisos", e.avisos.map(esc).join("<br>")) + "</table>";
+  }
+  if (r) {
+    html += "<h2>Comentario</h2><table>" + fila("Calificación", "<strong>" + esc(r.nota ?? "—") + (d.notaMaxima ? " / " + esc(d.notaMaxima) : "") + "</strong>") +
+      fila("Calificado el", r.fecha ? esc(fechaLarga(r.fecha)) : "") +
+      fila("Comentarios de retroalimentación", r.comentarios.map((c) => '<div class="texto">' + esc(c) + "</div>").join("<hr>")) +
+      fila("Archivos del profesor", archivos(r.archivos)) + "</table>";
+  }
+  raiz.innerHTML = html;
+}
+`;
+
+function pagina(titulo, codigo) {
+  return `<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${titulo}</title>
+<style>${ESTILOS}</style>
+</head>
+<body>
+<main id="raiz" aria-live="polite"><div class="vacio">Cargando…</div></main>
+<script type="module">
+${bibliotecaApp()}
+${COMUN}
+${codigo}
+</script>
+</body>
+</html>`;
+}
+
+const PAGINAS = {
+  vencimientos: ["Línea de tiempo", VENCIMIENTOS],
+  notas: ["Resumen de calificaciones", NOTAS],
+  cursos: ["Mis cursos", CURSOS],
+  calendario: ["Calendario", CALENDARIO],
+  participantes: ["Participantes", PARTICIPANTES],
+  calificaciones: ["Calificaciones", CALIFICACIONES],
+  tarea: ["Tarea", TAREA],
+};
+
+const cache = new Map();
+export function htmlWidget(clave) {
+  if (!cache.has(clave)) cache.set(clave, pagina(...PAGINAS[clave]));
+  return cache.get(clave);
+}
+
+/** Registra los recursos ui:// de los widgets en un servidor MCP. */
+export function registrarWidgets(servidor) {
+  for (const [clave, uri] of Object.entries(UI)) {
+    registerAppResource(servidor, `widget-${clave}`, uri, { description: `Widget: ${PAGINAS[clave][0]}` }, async () => ({
+      contents: [{ uri, mimeType: RESOURCE_MIME_TYPE, text: htmlWidget(clave), _meta: { ui: { csp: {}, prefersBorder: true } } }],
+    }));
+  }
+}

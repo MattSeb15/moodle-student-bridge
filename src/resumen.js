@@ -24,6 +24,22 @@ export function formatearEvento(e) {
   }`;
 }
 
+/** Datos de un evento para el widget de vencimientos. */
+export function datosEvento(e) {
+  const pend = pendiente(e);
+  return {
+    nombre: nombreEvento(e),
+    curso: e.course?.fullname ?? "",
+    tipo: TIPOS[e.modulename] ?? e.modulename ?? e.eventtype ?? "",
+    vence: e.timesort,
+    pendiente: pend,
+    accion: e.action?.name ?? null,
+    url: e.url ?? null,
+    entregar: pend ? enlaceEntregaEvento(e) : null,
+  };
+}
+const TIPOS = { assign: "Tarea", quiz: "Cuestionario", forum: "Foro", workshop: "Taller", lesson: "Lección", choice: "Consulta", attendance: "Asistencia" };
+
 /** Un evento sigue "pendiente" si Moodle ofrece una acción (Agregar entrega, Intentar cuestionario…). */
 export const pendiente = (e) => e.action?.actionable !== false && !!e.action;
 

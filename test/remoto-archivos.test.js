@@ -56,6 +56,15 @@ function moodleFalso({ funciones = [] } = {}) {
       mod_assign_get_assignments: { courses: [{ id: 5, fullname: "Física", shortname: "fis", assignments: [tarea] }] },
       mod_assign_get_submission_status: { lastattempt: { submissionsenabled: true, canedit: true, locked: false, submission: { status: entregado ? "submitted" : "new", plugins: [{ type: "file", fileareas: [{ area: "submission_files", files: entregado ? [{ filename: "informe.pdf" }] : [] }] }] } } },
       core_files_get_unused_draft_itemid: { itemid: 1 },
+      core_calendar_get_action_events_by_timesort: {
+        events: [
+          { name: "Informe final is due", modulename: "assign", eventtype: "due", timesort: tarea.duedate, course: { fullname: "Física" },
+            url: `http://127.0.0.1:${srv.address().port}/mod/assign/view.php?id=700`, action: { name: "Agregar entrega", actionable: true } },
+          { name: "Prueba 1 closes", modulename: "quiz", eventtype: "close", timesort: tarea.duedate + 3600, course: { fullname: "Física" },
+            url: `http://127.0.0.1:${srv.address().port}/mod/quiz/view.php?id=701`, action: { name: "Intentar", actionable: true } },
+        ],
+      },
+      gradereport_overview_get_course_grades: { grades: [{ courseid: 5, grade: `7,50 ${TOKEN}`, rawgrade: "7.5", rank: 3 }] },
     }[fn];
     if (fn === "mod_assign_save_submission") {
       recibido.guardado = Object.fromEntries(p);
@@ -159,6 +168,48 @@ test("compatibilidad: se ocultan las herramientas que el Moodle no admite y esta
     const e = texto(await c.callTool({ name: "estado_conexion", arguments: {} }));
     assert.match(e, /## Herramientas ocultas en este Moodle/);
     assert.match(e, /- calificaciones · falta gradereport_user_get_grade_items/);
+  } finally {
+    await c.close().catch(() => {});
+    srv.kill();
+    moodle.srv.close();
+  }
+});
+
+test("widgets: vencimientos y notas traen widget, datos para él y el texto de siempre", async () => {
+  const moodle = await moodleFalso();
+  const { srv, c } = await arrancarRemoto(moodle.url);
+  try {
+    const { tools } = await c.listTools();
+    const uri = (n) => tools.find((t) => t.name === n)?._meta?.ui?.resourceUri;
+    assert.equal(uri("proximos_vencimientos"), "ui://moodle-student-bridge/vencimientos.html");
+    assert.equal(uri("resumen_notas"), "ui://moodle-student-bridge/notas.html");
+    assert.equal(uri("quien_soy"), undefined, "las demás herramientas siguen sin widget");
+    assert.equal(uri("listar_cursos"), "ui://moodle-student-bridge/cursos.html");
+
+    const { resources } = await c.listResources();
+    for (const u of [uri("proximos_vencimientos"), uri("resumen_notas")]) {
+      assert.ok(resources.some((r) => r.uri === u), u);
+      const html = (await c.readResource({ uri: u })).contents[0];
+      assert.equal(html.mimeType, "text/html;profile=mcp-app");
+      assert.match(html.text, /^<!doctype html>/);
+      assert.ok(html.text.includes("const MCPAPPS"), "la librería del widget va incrustada");
+    }
+
+    const v = await c.callTool({ name: "proximos_vencimientos", arguments: { dias: 7 } });
+    assert.ok(texto(v).includes("📤 Entregar en Moodle"), "el texto de respaldo no cambia");
+    const [tarea, quiz] = v.structuredContent.eventos;
+    assert.equal(tarea.nombre, "Informe final");
+    assert.equal(tarea.tipo, "Tarea");
+    assert.equal(tarea.entregar, `${moodle.url}/mod/assign/view.php?id=700&action=editsubmission`);
+    assert.equal(quiz.tipo, "Cuestionario");
+    assert.equal(quiz.entregar, null, "los cuestionarios no tienen botón de entrega");
+
+    const n = await c.callTool({ name: "resumen_notas", arguments: {} });
+    assert.ok(texto(n).includes("Física"));
+    const [materia] = n.structuredContent.materias;
+    assert.equal(materia.num, 7.5);
+    assert.equal(materia.url, `${moodle.url}/grade/report/user/index.php?id=5`);
+    assert.ok(!JSON.stringify(n.structuredContent).includes(TOKEN), "el token tampoco sale en los datos del widget");
   } finally {
     await c.close().catch(() => {});
     srv.kill();

@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.11.0 — 2026-12-06
+
+- **Widgets (MCP Apps):** en los clientes que los muestran (Claude, ChatGPT, VS Code y otros), siete
+  herramientas abren una vista interactiva con aspecto de Moodle, más fácil de leer:
+  - `proximos_vencimientos`: línea de tiempo por día, con la urgencia en color y el botón
+    **📤 Entregar en Moodle** en las tareas pendientes (los cuestionarios solo muestran la fecha).
+  - `calendario`: vista del mes con filtros por tipo; en pantallas angostas, agenda por días.
+  - `listar_cursos`: tarjetas de cursos con progreso y búsqueda.
+  - `participantes`: tabla con iniciales, roles, grupos, último acceso, búsqueda y filtro por rol.
+  - `calificaciones`: informe por categorías plegables, porcentaje en color y retroalimentación plegada.
+  - `resumen_notas`: todas las materias, de la nota más baja a la más alta, y el promedio.
+  - `ver_tarea`: fechas, enunciado, estado de la entrega y comentario del profesor, como en Moodle.
+- El texto de siempre no cambia: los clientes sin widgets y el asistente lo siguen recibiendo. El widget
+  recibe además los datos (`structuredContent`), que pasan por el mismo filtro que el texto (sin token,
+  y con alias en modo anónimo). El widget no hace peticiones de red: CSP vacía, sin dominios externos.
+  Los enlaces se abren en Moodle con la sesión del navegador del estudiante.
+- Nueva dependencia: `@modelcontextprotocol/ext-apps` 1.7 (compatible con el SDK 1.x actual). Guía en
+  [docs/WIDGETS.md](docs/WIDGETS.md).
+
 ## 1.10.1 — 2026-12-06
 
 - **Entregas por Moodle en remoto:** `ver_tarea`, `listar_tareas`, `proximos_vencimientos` y

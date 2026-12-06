@@ -7,7 +7,7 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { z } from "zod";
 import { Moodle, MoodleError, cargarEnv, esProfesor, fecha, faltan, hace, htmlATexto, nombreRol, normalizar } from "./moodle.js";
 import { contenidoArchivo, paginasPorLectura, tipoArchivo } from "./archivos.js";
-import { formatearEvento, resumen } from "./resumen.js";
+import { datosEvento, formatearEvento, resumen } from "./resumen.js";
 import { analizarTarea, describirEntrega, registrarEscritura } from "./escritura.js";
 import { FUNCIONES_ESCRITURA, FUNCIONES_LECTURA, limpiarSecretos } from "./seguridad.js";
 import { registrarEstudio } from "./estudio.js";
@@ -21,6 +21,7 @@ import { AVISO, registrarRestringido, restringidoActivo } from "./restringido.js
 import { claveToken, crearPersistencia } from "./credenciales.js";
 import { createHash } from "node:crypto";
 import { faltantes, funcionesDelSitio, noSoportadas, ocultarActivo } from "./compatibilidad.js";
+import { arbolNotas, enlaceNavegador, metaUi, registrarWidgets, sanear } from "./widgets.js";
 
 cargarEnv();
 
@@ -91,7 +92,7 @@ const anonimo = new Anonimizador({
 });
 sitios.alCambiar.push(() => (anonimo.listoHasta = 0));
 
-const INFO_SERVIDOR = { name: "moodle-student-bridge", version: "1.10.1" };
+const INFO_SERVIDOR = { name: "moodle-student-bridge", version: "1.11.0" };
 const OPCIONES_SERVIDOR = {
     instructions:
       "Herramientas para el Moodle del estudiante. Las de lectura se pueden usar libremente. " +
@@ -142,7 +143,11 @@ async function ajustarHerramientas(registradas) {
 export function crearServidor() {
   const s = new McpServer(INFO_SERVIDOR, OPCIONES_SERVIDOR);
   const registradas = new Map();
-  for (const h of HERRAMIENTAS) registradas.set(h.nombre, s.registerTool(h.nombre, { description: h.descripcion, inputSchema: h.esquema }, h.manejar));
+  for (const h of HERRAMIENTAS) {
+    const config = { description: h.descripcion, inputSchema: h.esquema, ...(h.ui ? { _meta: metaUi(h.ui) } : {}) };
+    registradas.set(h.nombre, s.registerTool(h.nombre, config, h.manejar));
+  }
+  registrarWidgets(s);
   registrarPrompts(s);
   const ajustar = () => ajustarHerramientas(registradas);
   AJUSTES.add(ajustar);
@@ -151,9 +156,13 @@ export function crearServidor() {
   return s;
 }
 
-/** Registra una herramienta y convierte cualquier error en un mensaje legible. */
-function herramienta(nombre, descripcion, esquema, fn) {
-  HERRAMIENTAS.push({ nombre, descripcion, esquema, manejar: async (args) => {
+/**
+ * Registra una herramienta y convierte cualquier error en un mensaje legible. La función devuelve texto,
+ * un resultado MCP completo, o `{ texto, datos }` cuando hay widget (`opciones.ui`): el texto sigue siendo
+ * la respuesta para el asistente y para los clientes sin widgets; `datos` va como structuredContent.
+ */
+function herramienta(nombre, descripcion, esquema, fn, opciones = {}) {
+  HERRAMIENTAS.push({ nombre, descripcion, esquema, ui: opciones.ui, manejar: async (args) => {
     // Modo anónimo: los alias se cargan ANTES de ejecutar; si falla, no se devuelve nada (falla cerrado).
     if (anonimo.activo) {
       try {
@@ -165,13 +174,16 @@ function herramienta(nombre, descripcion, esquema, fn) {
     let salida;
     try {
       const r = await fn(args ?? {});
-      salida = typeof r === "string" ? texto(r) : r;
+      if (typeof r === "string") salida = texto(r);
+      else if (r && typeof r.texto === "string") salida = { ...texto(r.texto), ...(r.datos ? { structuredContent: r.datos } : {}) };
+      else salida = r;
     } catch (e) {
       const ayuda = ayudaError(e);
       salida = { content: [{ type: "text", text: `Error: ${e.message}${ayuda ? `\n${ayuda}` : ""}` }], isError: true };
     }
     // Última barrera: ningún texto sale con el token dentro (ni con nombres de compañeros en modo anónimo).
     for (const c of salida.content ?? []) if (c.type === "text") c.text = anonimo.aplicar(limpiar(c.text));
+    if (salida.structuredContent) salida.structuredContent = sanear(salida.structuredContent, (t) => anonimo.aplicar(limpiar(t)));
     return salida;
   } });
 }
@@ -219,12 +231,30 @@ herramienta("quien_soy", "Muestra el usuario y el sitio Moodle conectados (sirve
   return `Usuario: ${s.fullname} (${s.username}, id ${s.userid})\nSitio: ${s.sitename}\nURL: ${s.siteurl}\nVersión Moodle: ${s.release}`;
 });
 
-herramienta("listar_cursos", "Lista los cursos en los que está matriculado el usuario.", {}, async () => {
-  const cursos = await moodle().cursos();
-  return cursos
-    .map((c) => `- [${c.id}] ${c.fullname}${c.progress != null ? ` · progreso ${Math.round(c.progress)}%` : ""}`)
-    .join("\n");
-});
+herramienta(
+  "listar_cursos",
+  "Lista los cursos en los que está matriculado el usuario.",
+  {},
+  async () => {
+    const m = moodle();
+    const cursos = await m.cursos();
+    const texto = cursos
+      .map((c) => `- [${c.id}] ${c.fullname}${c.progress != null ? ` · progreso ${Math.round(c.progress)}%` : ""}`)
+      .join("\n");
+    const datos = {
+      cursos: cursos.map((c) => ({
+        id: c.id,
+        nombre: c.fullname,
+        corto: c.shortname ?? "",
+        progreso: c.progress != null ? Math.round(c.progress) : null,
+        ultimoAcceso: c.lastaccess || null,
+        url: `${m.url}/course/view.php?id=${c.id}`,
+      })),
+    };
+    return { texto: texto || "No estás matriculado en ningún curso.", datos };
+  },
+  { ui: "cursos" },
+);
 
 herramienta(
   "proximos_vencimientos",
@@ -235,9 +265,11 @@ herramienta(
   },
   async ({ dias = 14, incluir_vencidas = true }) => {
     const eventos = await moodle().vencimientos({ adelante: dias * 86400, atras: incluir_vencidas ? 7 * 86400 : 0 });
-    if (!eventos.length) return `No hay actividades con vencimiento en los próximos ${dias} días.`;
-    return eventos.map(formatearEvento).join("\n");
+    const datos = { dias, eventos: eventos.map(datosEvento) };
+    if (!eventos.length) return { texto: `No hay actividades con vencimiento en los próximos ${dias} días.`, datos };
+    return { texto: eventos.map(formatearEvento).join("\n"), datos };
   },
+  { ui: "vencimientos" },
 );
 
 herramienta(
@@ -388,11 +420,27 @@ herramienta(
   },
   async ({ tarea, curso }) => {
     const t = await resolverTarea(tarea, curso);
+    const url = moodle().url;
+    const archivo = (f) => ({ nombre: f.filename, url: enlaceNavegador(f.fileurl), fecha: f.timemodified || null });
+    const datos = {
+      nombre: t.name,
+      curso: t.curso,
+      url: `${url}/mod/assign/view.php?id=${t.cmid}`,
+      apertura: t.allowsubmissionsfromdate || null,
+      vence: t.duedate || null,
+      corte: t.cutoffdate || null,
+      notaMaxima: t.grade > 0 ? t.grade : null,
+      enunciado: limpiar(htmlATexto(t.intro) || "").slice(0, 8000) || null,
+      adjuntos: (t.introattachments ?? []).map(archivo),
+      entrega: null,
+      retro: null,
+      entregar: null,
+    };
     const partes = [
       `# ${t.name}`,
       `Curso: ${t.curso}`,
       `Id tarea: ${t.id} · Id módulo: ${t.cmid}`,
-      `URL: ${moodle().url}/mod/assign/view.php?id=${t.cmid}`,
+      `URL: ${url}/mod/assign/view.php?id=${t.cmid}`,
       t.allowsubmissionsfromdate ? `Apertura: ${fecha(t.allowsubmissionsfromdate)}` : null,
       `Vence: ${fecha(t.duedate)}${t.duedate ? ` (${faltan(t.duedate)})` : ""}`,
       t.cutoffdate ? `Fecha límite (corte): ${fecha(t.cutoffdate)}` : null,
@@ -407,26 +455,58 @@ herramienta(
       const a = await analizarTarea(moodle(), t);
       const { s, sub: ent } = a;
       partes.push("", "## Mi entrega", describirEntrega(a));
-      if (!a.bloqueos.length && (a.archivosOn || a.textoOn))
-        partes.push(`📤 Entregar o editar en Moodle (sube ahí tu archivo): ${moodle().enlaceEntrega(t.cmid)}`);
+      if (!a.bloqueos.length && (a.archivosOn || a.textoOn)) {
+        datos.entregar = moodle().enlaceEntrega(t.cmid);
+        partes.push(`📤 Entregar o editar en Moodle (sube ahí tu archivo): ${datos.entregar}`);
+      }
       if (s.lastattempt?.gradingstatus) partes.push(`Calificación: ${s.lastattempt.gradingstatus === "graded" ? "calificada" : "sin calificar"}`);
       if (ent?.timemodified && ent.status !== "new") partes.push(`Última modificación: ${fecha(ent.timemodified)}`);
+      datos.entrega = {
+        estado: a.estado,
+        clave: ent?.status ?? "new",
+        disponibilidad: a.disponibilidad,
+        calificada: s.lastattempt?.gradingstatus ? s.lastattempt.gradingstatus === "graded" : null,
+        modificada: ent?.timemodified && ent.status !== "new" ? ent.timemodified : null,
+        grupal: !!a.grupal,
+        archivos: [],
+        texto: null,
+        avisos: a.avisos,
+      };
       for (const p of ent?.plugins ?? []) {
-        for (const area of p.fileareas ?? []) if (area.files?.length) partes.push("Archivos enviados:", listaArchivos(area.files));
-        for (const ed of p.editorfields ?? []) if (ed.text) partes.push(`Texto enviado:\n${htmlATexto(ed.text)}`);
+        for (const area of p.fileareas ?? []) if (area.files?.length) {
+          partes.push("Archivos enviados:", listaArchivos(area.files));
+          datos.entrega.archivos.push(...area.files.map(archivo));
+        }
+        for (const ed of p.editorfields ?? []) if (ed.text) {
+          partes.push(`Texto enviado:\n${htmlATexto(ed.text)}`);
+          datos.entrega.texto = htmlATexto(ed.text).slice(0, 8000);
+        }
       }
       if (s.feedback) {
         partes.push("", "## Retroalimentación", `Nota: ${s.feedback.gradefordisplay ? htmlATexto(s.feedback.gradefordisplay) : "—"}`);
+        datos.retro = {
+          nota: s.feedback.gradefordisplay ? htmlATexto(s.feedback.gradefordisplay) : null,
+          fecha: s.feedback.gradeddate || null,
+          comentarios: [],
+          archivos: [],
+        };
         for (const p of s.feedback.plugins ?? []) {
-          for (const ed of p.editorfields ?? []) if (ed.text) partes.push(htmlATexto(ed.text));
-          for (const area of p.fileareas ?? []) if (area.files?.length) partes.push(listaArchivos(area.files));
+          for (const ed of p.editorfields ?? []) if (ed.text) {
+            partes.push(htmlATexto(ed.text));
+            datos.retro.comentarios.push(htmlATexto(ed.text).slice(0, 8000));
+          }
+          for (const area of p.fileareas ?? []) if (area.files?.length) {
+            partes.push(listaArchivos(area.files));
+            datos.retro.archivos.push(...area.files.map(archivo));
+          }
         }
       }
     } catch (e) {
       partes.push("", `(No se pudo leer el estado de la entrega: ${e.message})`);
     }
-    return partes.filter((p) => p !== null).join("\n");
+    return { texto: partes.filter((p) => p !== null).join("\n"), datos };
   },
+  { ui: "tarea" },
 );
 
 herramienta(
@@ -501,8 +581,9 @@ herramienta(
     const { userid } = await moodle().sitio();
     const r = await moodle().llamar("gradereport_user_get_grade_items", { courseid: c.id, userid });
     const items = r.usergrades?.[0]?.gradeitems ?? [];
-    if (!items.length) return "No hay calificaciones visibles en este curso.";
-    return [
+    const datos = { curso: c.fullname, url: `${moodle().url}/grade/report/user/index.php?id=${c.id}`, ...arbolNotas(items, moodle().url) };
+    if (!items.length) return { texto: "No hay calificaciones visibles en este curso.", datos };
+    const texto = [
       `# Calificaciones · ${c.fullname}`,
       ...items.map((i) => {
         const nombre =
@@ -512,7 +593,9 @@ herramienta(
         return `- ${nombre}: ${i.gradeformatted || "—"} (rango ${rango}${i.percentageformatted ? `, ${i.percentageformatted}` : ""})${fb}`;
       }),
     ].join("\n");
+    return { texto, datos };
   },
+  { ui: "calificaciones" },
 );
 
 herramienta(
@@ -557,13 +640,24 @@ herramienta(
     // En modo anónimo se ordena por alias: el orden alfabético real delataría los nombres.
     const orden = (u) => (anonimo.activo ? anonimo.aplicar(u.fullname) : u.fullname);
     const alumnos = us.filter((u) => !esProfesor(u)).sort((a, b) => orden(a).localeCompare(orden(b)));
-    return [
+    const persona = (u) => ({
+      nombre: u.fullname,
+      tu: u.id === userid,
+      roles: (u.roles ?? []).map(nombreRol),
+      grupos: (u.groups ?? []).map((x) => x.name),
+      acceso: u.lastcourseaccess || null,
+      correo: incluir_correos && u.email ? u.email : null,
+    });
+    const datos = { curso: c.fullname, grupo: g?.name ?? null, profesores: profes.map(persona), estudiantes: alumnos.map(persona) };
+    const texto = [
       `# Participantes · ${c.fullname}${g ? ` · grupo ${g.name}` : ""}`,
       `${us.length} participantes encontrados`,
       ...(profes.length ? ["", `## Profesores (${profes.length})`, ...profes.map(fila)] : []),
       ...(alumnos.length ? ["", `## Estudiantes (${alumnos.length})`, ...alumnos.map(fila)] : []),
     ].join("\n");
+    return { texto, datos };
   },
+  { ui: "participantes" },
 );
 
 herramienta(
