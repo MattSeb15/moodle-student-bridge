@@ -1,6 +1,6 @@
 # Changelog
 
-## Sin publicar
+## 1.10.0 — 2026-12-06
 
 - Modo restringido endurecido, solo para desarrollo y demostración:
   - **Modo ciego:** el asistente ya no recibe el enunciado ni el texto de las opciones de un intento en
