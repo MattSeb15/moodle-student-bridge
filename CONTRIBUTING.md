@@ -66,20 +66,25 @@ Node.js 20.12+ is required. No build step: plain ES modules in `src/`.
 1. Update `version` in `package.json`, `manifest.json` and `src/index.js`, and add an entry to `CHANGELOG.md`.
 2. `git tag vX.Y.Z && git push --tags`: the Release workflow runs the tests, builds the `.mcpb` from a
    clean checkout, publishes the package to npm with
-   [provenance](https://docs.npmjs.com/generating-provenance-statements) and attaches the `.mcpb`
-   to a GitHub Release. npm is published first, so a failed publish never leaves a GitHub Release
-   without its npm version. Re-running the job skips npm if that version is already there.
+   [Trusted Publishing](https://docs.npmjs.com/trusted-publishers) (no token; provenance is added
+   automatically) and attaches the `.mcpb` to a GitHub Release. npm is published first, so a failed
+   publish never leaves a GitHub Release without its npm version. Re-running the job skips npm if
+   that version is already there.
 
-### `NPM_TOKEN` secret
+### npm Trusted Publisher (one-time setup)
 
-The npm step needs a repository secret named `NPM_TOKEN` (Settings → Secrets and variables →
-Actions → New repository secret):
+On npmjs.com → package `moodle-student-bridge` → Settings → **Trusted Publisher** → GitHub Actions:
 
-1. On npmjs.com: avatar → Access Tokens → Generate New Token → **Granular Access Token**.
-2. Packages and scopes: **Read and write**, only for `moodle-student-bridge`.
-3. Tick **Bypass two-factor authentication** (CI cannot type a 2FA code).
-4. Pick an expiration and set a reminder: npm caps write tokens at 90 days, and an expired token
-   makes the npm step fail (the GitHub Release is then not created; renew the secret and re-run).
+- Organization or user: `MattSeb15`
+- Repository: `moodle-student-bridge`
+- Workflow filename: `release.yml`
+- Environment: leave empty
+- Allowed actions: make sure `npm publish` is allowed.
 
-Without the secret (for example in a fork) the step is skipped with a warning and the Release is
-still created; publish by hand with `npm publish --provenance` from a clean checkout of the tag.
+npm doesn't validate this when you save it, and a new configuration expires if it isn't used for a
+successful publish within 2 days, so set it up right before pushing the next tag. Once a release
+has published this way, you can turn on "Require two-factor authentication and disallow tokens"
+under Publishing access and revoke any old automation tokens.
+
+If the npm step fails (configuration missing or expired), the GitHub Release isn't created: fix the
+Trusted Publisher and re-run the job.

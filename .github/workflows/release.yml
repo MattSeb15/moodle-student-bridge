@@ -1,9 +1,9 @@
 # Al subir un tag vX.Y.Z: tests, build del .mcpb desde un checkout limpio (sin .env posible),
 # publicación en npm (con provenance) y GitHub Release con las notas del CHANGELOG.
 #
-# Requiere el secreto NPM_TOKEN (Settings → Secrets and variables → Actions): un token granular
-# de npmjs.com con permiso de escritura sobre el paquete moodle-student-bridge. Ver CONTRIBUTING.md.
-# Si falta (p. ej. en un fork), el paso de npm se salta con un aviso y la Release se crea igual.
+# npm usa Trusted Publishing (OIDC): sin tokens guardados en el repo. Requiere configurar este
+# workflow como "Trusted Publisher" del paquete en npmjs.com (ver CONTRIBUTING.md). La provenance
+# se genera sola porque el repo y el paquete son públicos.
 
 name: Release
 
@@ -13,7 +13,7 @@ on:
 
 permissions:
   contents: write
-  id-token: write   # necesario para npm publish --provenance
+  id-token: write   # OIDC para npm (Trusted Publishing + provenance)
 
 jobs:
   release:
@@ -24,7 +24,6 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          registry-url: https://registry.npmjs.org
 
       - name: Versiones coherentes
         run: |
@@ -53,20 +52,15 @@ jobs:
 
       # Antes de la GitHub Release: si npm falla, no queda una Release sin su versión en npm.
       # Si la versión ya está en npm (p. ej. al relanzar el job), se salta en vez de fallar.
-      - name: Publicar en npm
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - name: Publicar en npm (Trusted Publishing)
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
-          if [ -z "$NODE_AUTH_TOKEN" ]; then
-            echo "::warning::Falta el secreto NPM_TOKEN; no se publica en npm. Publica a mano con 'npm publish'."
-            exit 0
-          fi
           if [ "$(npm view "moodle-student-bridge@$VERSION" version 2>/dev/null)" = "$VERSION" ]; then
             echo "::notice::moodle-student-bridge@$VERSION ya está en npm; se omite."
             exit 0
           fi
-          npm publish --provenance --access public
+          npm install -g npm@^11.5.1   # Trusted Publishing necesita npm >= 11.5.1
+          npm publish --access public
 
       - name: Crear release
         env:
