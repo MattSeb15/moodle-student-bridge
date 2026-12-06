@@ -23,6 +23,9 @@
 - **Caché:** la caché en memoria (por usuario, 5 min, solo cursos, estructura, foros y definiciones) se
   vacía después de cualquier acción de escritura, también si falla. Notas, entregas, mensajes y
   notificaciones se piden siempre en vivo.
+- **Arreglo, PDF en Node 20:** leer un PDF fallaba en Node 20 con `Iterator is not defined` (el PDF.js
+  de unpdf usa métodos de iteradores que llegaron en Node 22). Nuevo `src/iteradores.js` los añade solo
+  si faltan.
 
 ## 1.10.0 — 2026-12-06
 

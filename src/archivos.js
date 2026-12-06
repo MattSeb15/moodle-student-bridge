@@ -11,6 +11,7 @@
 
 import { deflateSync } from "node:zlib";
 import { extname } from "node:path";
+import "./iteradores.js"; // antes de unpdf: Node 20 no trae el global Iterator
 import { extractImages, extractText, getDocumentProxy, inspectPages } from "unpdf";
 import mammoth from "mammoth";
 import TurndownService from "turndown";
