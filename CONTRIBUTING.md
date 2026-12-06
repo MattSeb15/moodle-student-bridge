@@ -65,5 +65,26 @@ Node.js 20.12+ is required. No build step: plain ES modules in `src/`.
 
 1. Update `version` in `package.json`, `manifest.json` and `src/index.js`, and add an entry to `CHANGELOG.md`.
 2. `git tag vX.Y.Z && git push --tags`: the Release workflow runs the tests, builds the `.mcpb` from a
-   clean checkout and attaches it to a GitHub Release.
-3. `npm publish`.
+   clean checkout, publishes the package to npm with
+   [Trusted Publishing](https://docs.npmjs.com/trusted-publishers) (no token; provenance is added
+   automatically) and attaches the `.mcpb` to a GitHub Release. npm is published first, so a failed
+   publish never leaves a GitHub Release without its npm version. Re-running the job skips npm if
+   that version is already there.
+
+### npm Trusted Publisher (one-time setup)
+
+On npmjs.com → package `moodle-student-bridge` → Settings → **Trusted Publisher** → GitHub Actions:
+
+- Organization or user: `MattSeb15`
+- Repository: `moodle-student-bridge`
+- Workflow filename: `release.yml`
+- Environment: leave empty
+- Allowed actions: make sure `npm publish` is allowed.
+
+npm doesn't validate this when you save it, and a new configuration expires if it isn't used for a
+successful publish within 2 days, so set it up right before pushing the next tag. Once a release
+has published this way, you can turn on "Require two-factor authentication and disallow tokens"
+under Publishing access and revoke any old automation tokens.
+
+If the npm step fails (configuration missing or expired), the GitHub Release isn't created: fix the
+Trusted Publisher and re-run the job.
