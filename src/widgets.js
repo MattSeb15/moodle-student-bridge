@@ -12,7 +12,7 @@ import { RESOURCE_MIME_TYPE, RESOURCE_URI_META_KEY, registerAppResource } from "
 import { htmlATexto } from "./moodle.js";
 
 export const UI = Object.fromEntries(
-  ["vencimientos", "notas", "cursos", "calendario", "participantes", "calificaciones", "tarea", "asistencia", "inicio", "atrasados", "curso", "mensajes", "conversacion", "anuncios", "discusion", "notificaciones", "grupos", "previa", "archivos"].map((c) => [c, `ui://moodle-student-bridge/${c}.html`]),
+  ["vencimientos", "notas", "cursos", "calendario", "participantes", "calificaciones", "tarea", "asistencia", "inicio", "atrasados", "curso", "mensajes", "conversacion", "anuncios", "discusion", "notificaciones", "grupos", "previa", "archivos", "resultado"].map((c) => [c, `ui://moodle-student-bridge/${c}.html`]),
 );
 
 /** `_meta` de una herramienta con widget (clave nueva y la antigua, para clientes que aún la usan). */
@@ -203,7 +203,11 @@ details summary { cursor: pointer; color: var(--enlace); font-size: 13px; }
 .avatar { width: 24px; height: 24px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 10px; font-weight: 700;
   flex: none; color: #fff; }
 .fila { display: flex; gap: 8px; align-items: center; }
-.arriba > td { vertical-align: top; } .arriba > td.num { padding-top: 17px; }
+.arriba > td { vertical-align: top; } .arriba.etiquetada > td.num { padding-top: 17px; } .arriba > td.num { padding-top: 6px; }
+details.mas > summary { list-style: none; color: inherit; font-size: inherit; }
+details.mas > summary::-webkit-details-marker { display: none; }
+details.mas .vmas, details.mas .vmenos { color: var(--enlace); font-size: 12px; white-space: nowrap; }
+details.mas[open] .previa, details.mas[open] .vmas, details.mas:not([open]) .vmenos { display: none; }
 .rico { overflow-wrap: anywhere; }
 .rico p { margin: 0 0 6px; } .rico p:last-child { margin-bottom: 0; }
 .rico ul { margin: 0 0 6px; padding-left: 18px; }
@@ -280,6 +284,17 @@ function rico(texto) {
   }
   cerrar();
   return '<div class="rico">' + html + "</div>";
+}
+// Texto largo plegado: una vista previa de dos líneas y "Ver más" para leerlo completo (con tablas) aquí mismo.
+function plano(texto) {
+  return String(texto ?? "").split("\\n").filter((l) => !/^\\|[\\s:|-]+\\|$/.test(l)).join(" ").replace(/\\s*\\|\\s*/g, " · ").replace(/(\\s*·\\s*)+/g, " · ").replace(/^\\s*·\\s*|\\s*·\\s*$/g, "").replace(/([:.])\\s*·/g, "$1").replace(/\\s+/g, " ").trim();
+}
+function plegable(texto, limite = 160) {
+  if (!texto) return "";
+  const p = plano(texto);
+  if (p.length <= limite && !/\\n|\\|/.test(texto)) return '<div class="sub">' + enlacesEn(texto) + "</div>";
+  return '<details class="mas"><summary><span class="previa sub">' + esc(p.slice(0, limite)) + (p.length > limite ? "…" : "") + '</span> <span class="vmas">Ver más</span><span class="vmenos">Ver menos</span></summary>' +
+    '<div class="panel" style="margin-top:4px">' + rico(texto) + "</div></details>";
 }
 const app = new App({ name: "moodle-student-bridge", version: "1" });
 function tema(ctx) {
@@ -427,7 +442,7 @@ function pintar() {
   const angosto = window.innerWidth < 560;
   const tipos = [...new Set(datos.eventos.map((e) => e.tipo))];
   const chip = (v, txt) => '<button data-accion="tipo" data-valor="' + v + '" aria-pressed="' + (tipo === v) + '">' + (v !== "todo" ? punto(v) + " " : "") + txt + "</button>";
-  let html = '<div class="cabecera"><div><h1>Calendario</h1><div class="sub">' + (datos.curso ? esc(datos.curso) + " · " : "Todos los cursos · ") + "próximos " + esc(datos.dias) + " días</div></div>" +
+  let html = '<div class="cabecera"><div><h1>Calendario</h1><div class="sub">' + (datos.curso ? esc(datos.curso) + " · " : "Todos los cursos · ") + "este mes y los próximos " + esc(datos.dias) + " días</div></div>" +
     '<div class="chips">' + chip("todo", "Todo") + tipos.map((t) => chip(t, NOMBRE[t] ?? t)).join("") + "</div></div>";
   if (angosto) {
     let dia = "";
@@ -527,7 +542,7 @@ function filas(nodos, nivel, ruta) {
         '</td><td class="num"><strong>' + esc(n.total.nota ?? "—") + '</strong></td><td class="num ancho">' + esc(n.total.rango ?? "") + '</td><td class="num">' +
         (n.total.porcentaje ? '<span class="pastilla ' + color(n.total.porcentaje) + '">' + esc(n.total.porcentaje) + "</span>" : "—") + "</td></tr>";
     } else {
-      h += '<tr class="arriba"><td style="' + sangria + '"><div class="etiqueta">' + esc(MODULO[n.modulo] ?? n.modulo ?? "Ítem") + "</div>" + enlace(n.url, n.nombre) +
+      h += '<tr class="arriba etiquetada"><td style="' + sangria + '"><div class="etiqueta">' + esc(MODULO[n.modulo] ?? n.modulo ?? "Ítem") + "</div>" + enlace(n.url, n.nombre) +
         (n.retro ? '<details style="margin-top:4px"><summary>💬 Retroalimentación</summary><div class="panel" style="margin-top:6px">' + rico(n.retro) + "</div></details>" : "") +
         '</td><td class="num ancho">' + esc(n.ponderacion ?? "") + '</td><td class="num">' + esc(n.nota ?? "—") + '</td><td class="num ancho">' + esc(n.rango ?? "") +
         '</td><td class="num">' + (n.porcentaje ? '<span class="pastilla ' + color(n.porcentaje) + '">' + esc(n.porcentaje) + "</span>" : "—") + "</td></tr>";
@@ -549,8 +564,16 @@ function pintar() {
 /** Una tarea: fechas, enunciado, estado de la entrega y comentario del profesor, como la página de la tarea en Moodle. */
 const TAREA = `
 const ESTADO_COLOR = { submitted: "exito", draft: "aviso", reopened: "aviso", new: "" };
-function archivos(lista) {
-  return lista.map((f) => '<div class="fila">📄 ' + enlace(f.url, f.nombre) + (f.fecha ? ' <span class="sub">' + esc(fechaLarga(f.fecha)) + "</span>" : "") + "</div>").join("");
+function archivos(lista, plegado) {
+  if (!lista?.length) return "";
+  const orden = [...lista].sort((a, b) => a.nombre.localeCompare(b.nombre, "es", { numeric: true }));
+  const fechas = new Set(orden.map((f) => f.fecha).filter(Boolean));
+  const una = fechas.size === 1 && orden.length > 1;
+  const items = orden.map((f) => '<div class="fila">📄 ' + enlace(f.url, f.nombre) + (f.fecha && !una ? ' <span class="sub">' + esc(fechaLarga(f.fecha)) + "</span>" : "") + "</div>").join("");
+  const pie = una ? '<div class="sub">Subidos el ' + esc(fechaLarga([...fechas][0])) + "</div>" : "";
+  if (!plegado && orden.length <= 3) return items + pie;
+  return '<details><summary>📎 Ver ' + (orden.length === 1 ? "el archivo" : "los " + orden.length + " archivos") + "</summary>" +
+    '<div style="margin-top:4px;max-height:320px;overflow:auto">' + items + "</div>" + pie + "</details>";
 }
 function fila(nombre, valor, clase) {
   return valor ? '<tr><th style="width:34%;border-bottom:1px solid var(--borde)">' + nombre + '</th><td style="' + (clase ? "background:var(--" + clase + ")" : "") + '">' + valor + "</td></tr>" : "";
@@ -590,7 +613,7 @@ function pintar() {
     html += "<h2>Comentario</h2><table>" + fila("Calificación", "<strong>" + esc(r.nota ?? "—") + (d.notaMaxima ? " / " + esc(d.notaMaxima) : "") + "</strong>") +
       fila("Calificado el", r.fecha ? esc(fechaLarga(r.fecha)) : "") +
       fila("Comentarios de retroalimentación", r.comentarios.map((c) => rico(c)).join("<hr>")) +
-      fila("Archivos del profesor", archivos(r.archivos)) + "</table>";
+      fila("Archivos del profesor", archivos(r.archivos, true)) + "</table>";
   }
   raiz.innerHTML = html;
 }
@@ -761,8 +784,8 @@ function actividad(a) {
   const marca = a.completada == null ? "" : a.completada ? '<span class="pastilla exito" title="Completada">✓ Hecho</span>' : '<span class="pastilla">Pendiente</span>';
   const archivos = a.archivos?.length > 1 ? '<details><summary>' + a.archivos.length + " archivos</summary>" + a.archivos.map((f) => "<div>" + enlace(f.url, "📎 " + f.nombre) + "</div>").join("") + "</details>"
     : a.archivos?.length === 1 && a.tipo !== "resource" ? "<div>" + enlace(a.archivos[0].url, "📎 " + a.archivos[0].nombre) + "</div>" : "";
-  return '<tr><td style="width:28px;text-align:center" aria-hidden="true">' + (ICONO[a.tipo] ?? "📌") + "</td><td>" + enlace(a.url, a.nombre) +
-    (a.descripcion ? '<div class="sub" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">' + esc(a.descripcion) + "</div>" : "") + archivos +
+  return '<tr class="arriba"><td style="width:28px;text-align:center;padding-top:6px" aria-hidden="true">' + (ICONO[a.tipo] ?? "📌") + "</td><td>" + enlace(a.url, a.nombre) +
+    plegable(a.descripcion) + archivos +
     '</td><td class="num">' + marca + "</td></tr>";
 }
 function pintarLista() {
@@ -776,7 +799,7 @@ function pintarLista() {
     html += '<div style="border:1px solid var(--borde);border-radius:var(--radio);margin-bottom:6px">' +
       '<button data-accion="plegar" data-valor="' + i + '" aria-expanded="' + !!abierta + '" style="width:100%;border:0;border-radius:var(--radio);display:flex;justify-content:space-between;gap:8px;background:var(--panel);padding:6px 10px;font-weight:600">' +
       "<span>" + (abierta ? "▾ " : "▸ ") + esc(s.nombre || "Sección " + i) + '</span><span class="sub">' + (con ? hechas + "/" + con + " · " : "") + s.actividades.length + " act.</span></button>" +
-      (abierta ? (s.resumen ? '<div class="sub" style="padding:6px 10px 0">' + rico(s.resumen) + "</div>" : "") + (acts.length ? "<table>" + acts.map(actividad).join("") + "</table>" : '<div class="vacio">Sin actividades.</div>') : "") +
+      (abierta ? (s.resumen ? '<div style="padding:6px 10px 0">' + plegable(s.resumen, 220) + "</div>" : "") + (acts.length ? "<table>" + acts.map(actividad).join("") + "</table>" : '<div class="vacio">Sin actividades.</div>') : "") +
       "</div>";
   });
   document.getElementById("lista").innerHTML = html || '<div class="panel vacio">No hay coincidencias.</div>';
@@ -833,7 +856,7 @@ function pintar() {
   html += lista.map((d) => '<div style="border-bottom:1px solid var(--borde);padding:6px 0"><div class="fila" style="justify-content:space-between;align-items:flex-start"><div>' +
     '<div style="font-weight:600">' + enlace(d.url, d.titulo) + '</div><div class="sub">' + esc(d.curso) + (d.autor ? " · " + esc(d.autor) : "") + " · " + esc(hace(d.fecha)) + "</div></div>" +
     (d.respuestas ? '<span class="pastilla">💬 ' + d.respuestas + "</span>" : "") + "</div>" +
-    (d.extracto ? '<div style="margin-top:3px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden">' + esc(d.extracto) + "</div>" : "") + "</div>").join("");
+    (d.texto || d.extracto ? '<div style="margin-top:3px">' + plegable(d.texto ?? d.extracto, 220) + "</div>" : "") + "</div>").join("");
   raiz.innerHTML = html;
 }
 `;
@@ -941,6 +964,18 @@ function pintarLista() {
 }
 `;
 
+/** Resultado de confirmar: qué se hizo y el enlace para comprobarlo en Moodle. */
+const RESULTADO = `
+function pintar() {
+  const d = datos;
+  raiz.innerHTML = '<div class="panel" style="background:var(--exito);color:var(--exito-fuerte)"><div class="fila" style="justify-content:space-between;flex-wrap:wrap">' +
+    '<div><h1>✔ ' + esc(d.titulo) + "</h1>" + (d.nombre ? '<div style="opacity:.85">' + esc(d.nombre) + "</div>" : "") + "</div>" +
+    boton(d.enlace, esc(d.boton ?? "Ver en Moodle"), true) + "</div></div>" +
+    (d.detalle?.length > 1 ? '<div class="sub texto" style="margin-top:6px">' + d.detalle.slice(1).map(esc).join("\\n") + "</div>" : "") +
+    (d.enlace ? "" : '<p class="sub">Moodle no devolvió un enlace directo para esta acción.</p>');
+}
+`;
+
 function pagina(titulo, codigo) {
   return `<!doctype html>
 <html lang="es">
@@ -981,6 +1016,7 @@ const PAGINAS = {
   grupos: ["Mis grupos", GRUPOS],
   previa: ["Vista previa", PREVIA],
   archivos: ["Mis archivos privados", ARCHIVOS],
+  resultado: ["Acción hecha", RESULTADO],
 };
 
 const cache = new Map();

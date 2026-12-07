@@ -291,6 +291,16 @@ export async function iniciarRemoto(crearServidor, { escritura = false, puerto, 
       const cuerpo = req.method === "POST" ? await leerCuerpo(req) : undefined;
       let sesion = idSesion ? sesiones.get(String(idSesion)) : undefined;
 
+      if (!sesion && idSesion && req.method === "POST" && !isInitializeRequest(cuerpo)) {
+        // Sesión desconocida (el servidor se reinició: despliegue o Render gratis que se durmió). Todo el
+        // estado útil vive fuera de la sesión, así que se atiende la petición sin sesión en vez de un 404:
+        // así no fallan los widgets que el cliente carga con la sesión vieja ("No se puede conectar").
+        const suelto = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
+        const srv = crearServidor();
+        res.on("close", () => { suelto.close().catch(() => {}); srv.close().catch(() => {}); });
+        await srv.connect(suelto);
+        return await suelto.handleRequest(req, res, cuerpo);
+      }
       if (!sesion) {
         if (req.method !== "POST" || !isInitializeRequest(cuerpo)) {
           return responder(res, idSesion ? 404 : 400, JSON.stringify({ jsonrpc: "2.0", error: { code: -32000, message: idSesion ? "Sesión no encontrada o caducada" : "Falta la inicialización" }, id: null }), "application/json");

@@ -118,14 +118,20 @@ export function registrarOrganizacion({ herramienta, moodle, resolverCurso, remo
       const cursos = c ? [c] : await m.cursos();
       const porId = new Map(cursos.map((x) => [x.id, x]));
       const ahora = Math.floor(Date.now() / 1000);
+      // El widget muestra el mes completo: se piden también los eventos del mes que ya pasaron (con un día de
+      // margen por la zona horaria) y hasta fin de mes; el texto sigue siendo solo "próximos N días".
+      const hoy = new Date();
+      const inicioMes = Math.floor(Date.UTC(hoy.getUTCFullYear(), hoy.getUTCMonth(), 1) / 1000) - 86400;
+      const finMes = Math.floor(Date.UTC(hoy.getUTCFullYear(), hoy.getUTCMonth() + 1, 1) / 1000) + 86400;
       const r = await m.llamar("core_calendar_get_calendar_events", {
         events: { courseids: cursos.map((x) => x.id) },
-        options: { userevents: 1, siteevents: c ? 0 : 1, timestart: ahora - 3600, timeend: ahora + dias * 86400 },
+        options: { userevents: 1, siteevents: c ? 0 : 1, timestart: Math.min(ahora - 3600, inicioMes), timeend: Math.max(ahora + dias * 86400, finMes) },
       });
-      const eventos = (r.events ?? [])
+      const delMes = (r.events ?? [])
         .filter((e) => e.visible !== 0 && (!c || e.courseid === c.id || !e.courseid))
         .filter((e) => tipo === "todo" || categoriaEvento(e) === tipo)
         .sort((a, b) => a.timestart - b.timestart);
+      const eventos = delMes.filter((e) => e.timestart + (e.timeduration || 0) >= ahora - 3600 && e.timestart <= ahora + dias * 86400);
 
       const partes = [`# Calendario · próximos ${dias} días${c ? ` · ${c.fullname}` : ""}${tipo !== "todo" ? ` · ${tipo}` : ""}`];
       if (!eventos.length) partes.push("No hay eventos en ese período.");
@@ -168,7 +174,7 @@ export function registrarOrganizacion({ herramienta, moodle, resolverCurso, remo
         dias,
         curso: c?.fullname ?? null,
         calendario: `${m.url}/calendar/view.php?view=month`,
-        eventos: eventos.map((e) => ({
+        eventos: delMes.map((e) => ({
           nombre: nombreEvento(e),
           curso: porId.get(e.courseid) ? nombreMateria(porId.get(e.courseid)) : "",
           tipo: categoriaEvento(e),

@@ -376,6 +376,7 @@ herramienta(
         fecha: d.created,
         respuestas: d.numreplies || 0,
         extracto: extracto(d.message, 400),
+        texto: htmlATexto(d.message).slice(0, 4000),
         url: `${moodle().url}/mod/forum/discuss.php?d=${d.discussion}`,
       })),
     };
@@ -602,7 +603,7 @@ herramienta(
           tipo: m.modname,
           nombre: m.name,
           url: m.url ?? null,
-          descripcion: m.description ? htmlATexto(m.description).slice(0, 300) : null,
+          descripcion: m.description ? htmlATexto(m.description).slice(0, 2000) : null,
           completada: estado == null ? null : estado === 1 || estado === 2,
           archivos: (m.contents ?? []).filter((f) => f.type === "file").slice(0, 20).map((f) => ({ nombre: f.filename, url: enlaceNavegador(f.fileurl) })),
         });
@@ -615,6 +616,10 @@ herramienta(
       }
     }
     const txt = salida.join("\n");
+    // Los clientes no pintan widgets con resultados muy grandes (~150 000 caracteres): si el curso es enorme,
+    // se recortan las descripciones (el enlace a Moodle sigue ahí).
+    if (JSON.stringify(datos).length > 100_000)
+      for (const sec of datos.secciones) for (const a of sec.actividades) if (a.descripcion?.length > 300) a.descripcion = `${a.descripcion.slice(0, 300)}…`;
     return { texto: txt.length > MAX_TEXTO ? `${txt.slice(0, MAX_TEXTO)}\n\n[Recortado. Filtra por sección para ver el resto.]` : txt, datos };
   },
   { ui: "curso" },

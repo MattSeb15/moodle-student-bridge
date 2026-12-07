@@ -280,5 +280,6 @@ export async function ejecutarAsistencia(m, acc) {
   return {
     texto: `✔ Asistencia registrada: ${acc.estado} · ${acc.nombre}\nAhora: ${despues.stats.percentagesessionscompleted ?? "—"} en ${despues.stats.sessionscompleted ?? "?"} sesiones registradas.\nRegistrado el ${fecha(Math.floor(Date.now() / 1000))}.`,
     detalle: { sessid: acc.sessid, estado: acc.estado },
+    enlace: `${m.url}/mod/attendance/view.php?id=${acc.cmid}`,
   };
 }

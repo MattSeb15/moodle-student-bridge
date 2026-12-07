@@ -3,7 +3,7 @@
 ## 1.11.0 — 2026-12-06
 
 - **Widgets (MCP Apps):** en los clientes que los muestran (Claude, ChatGPT, VS Code y otros), estas
-  herramientas abren una vista interactiva con aspecto de Moodle, más fácil de leer (19 widgets):
+  herramientas abren una vista interactiva con aspecto de Moodle, más fácil de leer (20 widgets):
   - `proximos_vencimientos`: línea de tiempo por día, con la urgencia en color y el botón
     **📤 Entregar en Moodle** en las tareas pendientes (los cuestionarios solo muestran la fecha).
   - `calendario`: vista del mes con filtros por tipo; en pantallas angostas, agenda por días.
@@ -24,9 +24,15 @@
   - `anuncios` y `ver_discusion`: anuncios con filtro por curso y la discusión con respuestas anidadas.
   - `notificaciones`: la campana de Moodle, con filtro "Solo sin leer".
   - `mis_grupos`: tus grupos por curso con sus integrantes.
+  - `confirmar`: qué se hizo y el botón para comprobarlo en Moodle.
   - `archivos_privados`: tus archivos privados por carpeta, con búsqueda y orden.
   - `preparar_*`: vista previa de la acción (qué quedará, avisos, bloqueos). Sin botón de confirmar:
     se confirma en el chat como siempre, y el código no llega al widget.
+- **Textos largos plegables:** descripciones de actividades, resúmenes de sección y anuncios muestran
+  una vista previa y "Ver más" para leerlos completos (con sus tablas) dentro del widget. Los archivos
+  del profesor en una tarea salen plegados.
+- **Servidor remoto:** si se reinicia (despliegue o Render gratis que se duerme), las peticiones con la
+  sesión anterior se atienden igual en vez de fallar con "No se puede conectar".
 - **Tablas legibles:** las tablas que ponen los profesores (retroalimentación, enunciados, foros, mensajes)
   ahora llegan como tablas Markdown al chat y se dibujan como tabla en los widgets, junto con listas y
   enlaces.
