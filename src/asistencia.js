@@ -51,10 +51,10 @@ export function parsearFormularioAsistencia(html = "") {
 }
 
 /**
- * Situación frente a un umbral (p. ej. 80 %). Usa los puntos que da Moodle: cada falta resta los
+ * Situación frente a un umbral (p. ej. 70 %). Usa los puntos que da Moodle: cada falta resta los
  * puntos de una sesión (se asume que una falta vale 0 puntos).
  */
-export function evaluarAsistencia(stats, umbral = 80) {
+export function evaluarAsistencia(stats, umbral = asistenciaMinima()) {
   const registradas = numero(stats.sessionscompleted) ?? 0;
   const total = numero(stats.sessionstotal) ?? registradas;
   const pts = fraccion(stats.pointssessionscompleted);
@@ -72,6 +72,12 @@ export function evaluarAsistencia(stats, umbral = 80) {
   else if (faltasPermitidas != null && faltasPermitidas <= 1 && restantes > 0) estado = "justo";
   else estado = "ok";
   return { registradas, total, restantes, actual, maxPct, faltasPermitidas: faltasPermitidas == null ? null : Math.min(faltasPermitidas, restantes), estado };
+}
+
+/** Asistencia mínima exigida (MOODLE_ASISTENCIA_MINIMA, 70 % por defecto). */
+export function asistenciaMinima() {
+  const n = Number(process.env.MOODLE_ASISTENCIA_MINIMA);
+  return Number.isFinite(n) && n >= 1 && n <= 100 ? n : 70;
 }
 
 const ICONO = { ok: "✅", justo: "🟡", riesgo: "⚠", perdida: "⛔" };
@@ -98,12 +104,12 @@ export function registrarAsistencia({ herramienta, moodle, resolverCurso, confir
 
   herramienta(
     "asistencia",
-    "Tu asistencia en cada materia y parcial: porcentaje, sesiones registradas/totales, máximo alcanzable y cuántas faltas más puedes tener sin bajar del umbral (por defecto 80 %). También avisa si hay una sesión abierta para marcar ahora.",
+    "Tu asistencia en cada materia y parcial: porcentaje, sesiones registradas/totales, máximo alcanzable y cuántas faltas más puedes tener sin bajar del mínimo exigido (70 % por defecto, configurable). También avisa si hay una sesión abierta para marcar ahora.",
     {
       curso: z.string().optional(),
-      umbral: z.number().min(1).max(100).default(80).describe("Porcentaje mínimo exigido (por defecto 80)"),
+      umbral: z.number().min(1).max(100).optional().describe("Porcentaje mínimo de asistencia exigido (por defecto el configurado, 70 %)"),
     },
-    async ({ curso, umbral = 80 }) => {
+    async ({ curso, umbral = asistenciaMinima() }) => {
       const mods = await actividades(curso);
       const url = (mod) => `${moodle().url}/mod/attendance/view.php?id=${mod.id}`;
       const datos = { umbral, abiertas: [], materias: [] };

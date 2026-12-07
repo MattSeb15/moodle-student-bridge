@@ -46,7 +46,7 @@ test("evaluarAsistencia: faltas permitidas frente al 80 %", () => {
   const perdida = evaluarAsistencia({ sessionscompleted: "16", pointssessionscompleted: "22 / 32", percentagesessionscompleted: "68,8%", sessionstotal: "16", maxpossiblepoints: "22 / 32", maxpossiblepercentage: "68,8%" }, 80);
   assert.equal(perdida.estado, "perdida");
   assert.equal(evaluarAsistencia({ sessionscompleted: "0", sessionstotal: "0", percentagesessionscompleted: "0,0%", maxpossiblepercentage: "0,0%" }).estado, "vacia");
-  assert.equal(evaluarAsistencia({ sessionscompleted: "8", pointssessionscompleted: "12 / 16", percentagesessionscompleted: "75,0%", sessionstotal: "10", maxpossiblepoints: "16 / 20", maxpossiblepercentage: "80,0%" }).estado, "riesgo");
+  assert.equal(evaluarAsistencia({ sessionscompleted: "8", pointssessionscompleted: "12 / 16", percentagesessionscompleted: "75,0%", sessionstotal: "10", maxpossiblepoints: "16 / 20", maxpossiblepercentage: "80,0%" }, 80).estado, "riesgo");
 });
 
 test("seguridad: tool_mobile_get_content solo para asistencia, y marcar exige modo escritura", () => {
@@ -112,4 +112,23 @@ test("clasesPorEmpezar: solo clases con asistencia dentro de la ventana", () => 
     { eventtype: "attendance", timestart: 900 },
   ];
   assert.equal(clasesPorEmpezar(ev, { ahora, intervaloMin: 60 }).length, 1);
+});
+
+test("asistencia mínima: 70 % por defecto y configurable con MOODLE_ASISTENCIA_MINIMA", async () => {
+  const { asistenciaMinima } = await import("../src/asistencia.js");
+  const antes = process.env.MOODLE_ASISTENCIA_MINIMA;
+  try {
+    delete process.env.MOODLE_ASISTENCIA_MINIMA;
+    assert.equal(asistenciaMinima(), 70);
+    const s = { sessionscompleted: "8", pointssessionscompleted: "12 / 16", percentagesessionscompleted: "75,0%", sessionstotal: "10", maxpossiblepoints: "16 / 20", maxpossiblepercentage: "80,0%" };
+    assert.notEqual(evaluarAsistencia(s).estado, "riesgo", "75 % ya cumple el 70 %");
+    process.env.MOODLE_ASISTENCIA_MINIMA = "80";
+    assert.equal(asistenciaMinima(), 80);
+    assert.equal(evaluarAsistencia(s).estado, "riesgo");
+    process.env.MOODLE_ASISTENCIA_MINIMA = "abc";
+    assert.equal(asistenciaMinima(), 70);
+  } finally {
+    if (antes === undefined) delete process.env.MOODLE_ASISTENCIA_MINIMA;
+    else process.env.MOODLE_ASISTENCIA_MINIMA = antes;
+  }
 });

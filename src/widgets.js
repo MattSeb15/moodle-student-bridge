@@ -134,15 +134,15 @@ const ESTILOS = `
   --aviso: #3f3417; --aviso-fuerte: #f2c66d; --info: #23304d;
 }
 * { box-sizing: border-box; }
-body { margin: 0; padding: 12px; background: var(--fondo); color: var(--texto);
-  font: 14px/1.45 var(--font-sans, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif); }
-h1 { font-size: 18px; margin: 0; font-weight: 700; }
-h2 { font-size: 15px; margin: 18px 0 8px; font-weight: 600; }
-.cabecera { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-bottom: 10px; }
-.sub { color: var(--suave); font-size: 12.5px; }
-.panel { background: var(--panel); border-radius: var(--radio); padding: 12px; }
-.vacio { padding: 22px; text-align: center; color: var(--suave); }
-button, .boton { font: inherit; font-size: 13px; cursor: pointer; padding: 6px 12px; border-radius: 6px;
+body { margin: 0; padding: 8px; background: var(--fondo); color: var(--texto);
+  font: 13.5px/1.4 var(--font-sans, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif); }
+h1 { font-size: 15.5px; margin: 0; font-weight: 700; }
+h2 { font-size: 13.5px; margin: 12px 0 4px; font-weight: 600; }
+.cabecera { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-bottom: 6px; }
+.sub { color: var(--suave); font-size: 12px; }
+.panel { background: var(--panel); border-radius: var(--radio); padding: 8px 10px; }
+.vacio { padding: 14px; text-align: center; color: var(--suave); }
+button, .boton { font: inherit; font-size: 12.5px; cursor: pointer; padding: 4px 10px; border-radius: 6px;
   border: 1px solid var(--borde); background: var(--fondo); color: var(--texto); white-space: nowrap; }
 button.principal { background: var(--primario); color: var(--primario-texto); border-color: transparent; font-weight: 600; }
 button.enlace { border: 0; background: none; padding: 0; color: var(--enlace); text-align: left; white-space: normal; font-size: inherit; }
@@ -150,21 +150,21 @@ button.enlace:hover { text-decoration: underline; }
 button:focus-visible, input:focus-visible { outline: 2px solid var(--primario); outline-offset: 2px; }
 .chips { display: flex; gap: 6px; flex-wrap: wrap; }
 .chips button[aria-pressed="true"] { background: var(--primario); color: var(--primario-texto); border-color: transparent; }
-input[type="search"] { font: inherit; padding: 6px 10px; border-radius: 6px; border: 1px solid var(--borde); background: var(--fondo); color: var(--texto); min-width: 0; }
+input[type="search"] { font: inherit; padding: 4px 8px; border-radius: 6px; border: 1px solid var(--borde); background: var(--fondo); color: var(--texto); min-width: 0; }
 .etiqueta { font-size: 10.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--suave); }
 .pastilla { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 999px; background: var(--panel); white-space: nowrap; }
 .pastilla.peligro { background: var(--peligro); color: var(--peligro-fuerte); }
 .pastilla.aviso { background: var(--aviso); color: var(--aviso-fuerte); }
 .pastilla.exito { background: var(--exito); color: var(--exito-fuerte); }
 table { width: 100%; border-collapse: collapse; }
-th { text-align: left; font-size: 12.5px; font-weight: 700; padding: 8px; border-bottom: 2px solid var(--borde); }
-td { padding: 8px; border-bottom: 1px solid var(--borde); vertical-align: middle; }
+th { text-align: left; font-size: 12px; font-weight: 700; padding: 5px 8px; border-bottom: 2px solid var(--borde); }
+td { padding: 5px 8px; border-bottom: 1px solid var(--borde); vertical-align: middle; }
 td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 details summary { cursor: pointer; color: var(--enlace); font-size: 13px; }
 .texto { white-space: pre-wrap; overflow-wrap: anywhere; }
-.avatar { width: 30px; height: 30px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 11.5px; font-weight: 700;
+.avatar { width: 24px; height: 24px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 10px; font-weight: 700;
   flex: none; color: #fff; }
-.fila { display: flex; gap: 10px; align-items: center; }
+.fila { display: flex; gap: 8px; align-items: center; }
 @media (max-width: 560px) { .ancho { display: none; } body { padding: 8px; } }
 `;
 
@@ -266,7 +266,7 @@ function pintar() {
   const conNota = datos.materias.filter((m) => m.num != null);
   const baja = conNota[0];
   let html = '<div class="cabecera"><div><h1>Resumen de calificaciones</h1><div class="sub">Total que muestra Moodle ahora; puede no incluir actividades sin calificar.</div></div>' +
-    '<div class="panel" style="text-align:right"><div class="etiqueta">Promedio simple</div><strong style="font-size:20px">' +
+    '<div class="panel" style="text-align:right"><div class="etiqueta">Promedio simple</div><strong style="font-size:17px">' +
     (datos.promedio != null ? esc(datos.promedio.toLocaleString("es", { minimumFractionDigits: 2, maximumFractionDigits: 2 })) : "—") + '</strong><div class="sub">' + conNota.length + " de " + datos.materias.length + " con nota</div></div></div>";
   if (!datos.materias.length) { raiz.innerHTML = html + '<div class="panel vacio">No hay calificaciones visibles todavía.</div>'; return; }
   const puestos = datos.materias.some((m) => m.puesto);
@@ -296,7 +296,7 @@ function dibujo(id) {
     const p = arriba ? [x, y + 34, x + 20, y, x + 40, y + 34] : [x, y, x + 20, y + 34, x + 40, y];
     tri += '<polygon points="' + p.join(",") + '" fill="' + (azar() > .5 ? "#fff" : "#000") + '" fill-opacity="' + (0.04 + azar() * 0.14).toFixed(2) + '"/>';
   }
-  return '<svg viewBox="0 0 320 100" preserveAspectRatio="xMidYMid slice" width="100%" height="84" aria-hidden="true" style="display:block;background:' + base + '">' + tri + "</svg>";
+  return '<svg viewBox="0 0 320 100" preserveAspectRatio="xMidYMid slice" width="100%" height="52" aria-hidden="true" style="display:block;background:' + base + '">' + tri + "</svg>";
 }
 function pintar() {
   raiz.innerHTML = '<div class="cabecera"><div><h1>Mis cursos</h1><div class="sub">' + datos.cursos.length + ' cursos</div></div>' +
@@ -306,9 +306,9 @@ function pintar() {
 function pintarLista() {
   const lista = datos.cursos.filter((c) => !busqueda || (c.nombre + " " + c.corto).toLowerCase().includes(busqueda));
   document.getElementById("lista").innerHTML = lista.length
-    ? '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px">' + lista.map((c) =>
+    ? '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px">' + lista.map((c) =>
         '<div class="panel" style="padding:0;overflow:hidden;display:flex;flex-direction:column">' + dibujo(c.id) +
-        '<div style="padding:10px 12px;display:grid;gap:4px;flex:1">' + enlace(c.url, c.nombre) +
+        '<div style="padding:6px 10px 8px;display:grid;gap:2px;flex:1;align-content:start">' + enlace(c.url, c.nombre) +
         '<div class="sub">' + esc(c.corto) + "</div>" +
         (c.progreso != null ? '<div role="progressbar" aria-valuenow="' + c.progreso + '" aria-valuemin="0" aria-valuemax="100" aria-label="Progreso" style="height:6px;border-radius:3px;background:var(--borde)"><div style="height:100%;width:' + c.progreso + '%;border-radius:3px;background:var(--primario)"></div></div><div class="sub">' + c.progreso + "% completado</div>" : "") +
         (c.ultimoAcceso ? '<div class="sub">Último acceso ' + esc(hace(c.ultimoAcceso)) + "</div>" : "") +
@@ -372,11 +372,11 @@ function pintar() {
       const fuera = dia.getMonth() !== mes.getMonth();
       const delDia = eventos.filter((e) => { const x = new Date(e.inicio * 1000); return x.getFullYear() === dia.getFullYear() && x.getMonth() === dia.getMonth() && x.getDate() === dia.getDate(); });
       const esHoy = dia.getTime() === hoy.getTime();
-      html += '<td style="height:92px;padding:4px 6px;border:1px solid var(--borde);' + (fuera ? "opacity:.45;" : "") + '">' +
-        '<div style="margin-bottom:2px">' + (esHoy ? '<span style="display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--primario);color:var(--primario-texto);font-weight:700">' + dia.getDate() + "</span>" : dia.getDate()) + "</div>" +
-        delDia.slice(0, 3).map((e) => '<button class="enlace fila" style="gap:4px;font-size:12px;width:100%;color:var(--texto)" title="' + esc(e.nombre) + '" data-accion="evento" data-valor="' + e.i + '">' + punto(e.tipo) +
+      html += '<td style="height:64px;padding:3px 5px;vertical-align:top;border:1px solid var(--borde);' + (fuera ? "opacity:.45;" : "") + '">' +
+        '<div style="margin-bottom:2px">' + (esHoy ? '<span style="display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--primario);color:var(--primario-texto);font-weight:700">' + dia.getDate() + "</span>" : dia.getDate()) + "</div>" +
+        delDia.slice(0, 2).map((e) => '<button class="enlace fila" style="gap:4px;font-size:12px;width:100%;color:var(--texto)" title="' + esc(e.nombre) + '" data-accion="evento" data-valor="' + e.i + '">' + punto(e.tipo) +
           '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(e.nombre) + "</span></button>").join("") +
-        (delDia.length > 3 ? '<div class="sub">+' + (delDia.length - 3) + " más</div>" : "") + "</td>";
+        (delDia.length > 2 ? '<div class="sub">+' + (delDia.length - 2) + " más</div>" : "") + "</td>";
     }
     html += "</tr>";
   }
@@ -451,7 +451,7 @@ function filas(nodos, nivel, ruta) {
 }
 function pintar() {
   let html = '<div class="cabecera"><div><h1>' + esc(datos.curso) + '</h1><div class="sub">Informe de calificaciones</div></div>' +
-    (datos.total ? '<div class="panel" style="text-align:right"><div class="etiqueta">Total del curso</div><strong style="font-size:20px">' + esc(datos.total.nota ?? "—") +
+    (datos.total ? '<div class="panel" style="text-align:right"><div class="etiqueta">Total del curso</div><strong style="font-size:17px">' + esc(datos.total.nota ?? "—") +
       '</strong><div class="sub">' + esc([datos.total.rango && "rango " + datos.total.rango, datos.total.porcentaje].filter(Boolean).join(" · ")) + "</div></div>" : "") + "</div>";
   if (!datos.arbol.length) { raiz.innerHTML = html + '<div class="panel vacio">No hay calificaciones visibles en este curso.</div>'; return; }
   html += '<table><tr><th>Ítem de calificación</th><th class="num ancho">Ponderación</th><th class="num">Calificación</th><th class="num ancho">Rango</th><th class="num">Porcentaje</th></tr>' +
@@ -482,7 +482,7 @@ function tiempo(d) {
 function pintar() {
   const d = datos, e = d.entrega, r = d.retro;
   const largo = (d.enunciado ?? "").length > 900;
-  let html = '<div class="cabecera"><div class="fila"><span style="font-size:26px" aria-hidden="true">📝</span><div><h1>' + esc(d.nombre) + '</h1><div class="sub">' + esc(d.curso) +
+  let html = '<div class="cabecera"><div class="fila"><span style="font-size:20px" aria-hidden="true">📝</span><div><h1>' + esc(d.nombre) + '</h1><div class="sub">' + esc(d.curso) +
     "</div></div></div>" + '<div class="chips">' + boton(d.entregar, "📤 Entregar en Moodle", true) + boton(d.url, "Abrir en Moodle") + "</div></div>";
   html += '<div class="panel"><div>' + (d.apertura ? "<strong>Apertura:</strong> " + esc(fechaLarga(d.apertura)) + "<br>" : "") +
     (d.vence ? "<strong>Cierre:</strong> " + esc(fechaLarga(d.vence)) + "<br>" : "") + (d.corte ? "<strong>Fecha límite:</strong> " + esc(fechaLarga(d.corte)) : "") + "</div>" +
@@ -510,49 +510,44 @@ function pintar() {
 }
 `;
 
-/** Asistencia: una barra por actividad con la línea del umbral y cuántas faltas quedan. */
+/** Asistencia: una fila por parcial con su barra, la línea del mínimo y cuántas faltas quedan. */
 const ASISTENCIA = `
 const ESTADO = { ok: ["exito", "Al día"], justo: ["aviso", "Justo"], riesgo: ["peligro", "En riesgo"], perdida: ["peligro", "Perdida"], vacia: ["", "Sin sesiones"], error: ["peligro", "Error"] };
 const pct = (n) => (n == null ? "—" : n.toLocaleString("es", { maximumFractionDigits: 1 }) + " %");
 function barra(a) {
-  if (a.porcentaje == null) return "";
+  if (a.porcentaje == null) return '<div class="sub">' + esc(a.mensaje ?? "") + "</div>";
   const color = a.estado === "ok" ? "var(--exito-fuerte)" : a.estado === "justo" ? "var(--aviso-fuerte)" : "var(--peligro-fuerte)";
   const max = Math.min(100, a.maximo ?? a.porcentaje), actual = Math.min(100, a.porcentaje);
   return '<div role="img" aria-label="' + esc("Asistencia " + pct(a.porcentaje) + ", máximo posible " + pct(a.maximo) + ", mínimo " + datos.umbral + " %") +
-    '" style="position:relative;height:12px;border-radius:6px;background:var(--borde);margin:8px 0 4px">' +
-    '<div style="position:absolute;inset:0 auto 0 0;width:' + max + '%;border-radius:6px;background:' + color + ';opacity:.25"></div>' +
-    '<div style="position:absolute;inset:0 auto 0 0;width:' + actual + '%;border-radius:6px;background:' + color + '"></div>' +
-    '<div title="Mínimo ' + datos.umbral + ' %" style="position:absolute;top:-4px;bottom:-4px;left:' + datos.umbral + '%;width:2px;background:var(--texto)"></div></div>' +
-    '<div class="sub" style="position:relative;height:18px"><span style="position:absolute;right:' + (100 - datos.umbral) +
-    '%;transform:translateX(50%);white-space:nowrap">mínimo ' + datos.umbral + " %</span></div>";
+    '" title="' + esc(a.registradas + " de " + a.total + " sesiones registradas · máximo posible " + pct(a.maximo)) +
+    '" style="position:relative;height:8px;border-radius:4px;background:var(--borde)">' +
+    '<div style="position:absolute;inset:0 auto 0 0;width:' + max + '%;border-radius:4px;background:' + color + ';opacity:.25"></div>' +
+    '<div style="position:absolute;inset:0 auto 0 0;width:' + actual + '%;border-radius:4px;background:' + color + '"></div>' +
+    '<div style="position:absolute;top:-3px;bottom:-3px;left:' + datos.umbral + '%;width:2px;background:var(--texto)"></div></div>';
 }
-function frase(a) {
-  if (a.estado === "perdida") return "Ya no llegas al " + datos.umbral + " % aunque asistas a todo.";
-  if (a.faltasPermitidas == null) return a.mensaje ?? "";
-  if (a.restantes === 0) return "Ya no quedan sesiones.";
-  if (a.faltasPermitidas < 0 || a.faltasPermitidas === 0) return "No puedes faltar a ninguna de las " + a.restantes + " sesiones que quedan.";
-  return "Te " + (a.faltasPermitidas === 1 ? "queda 1 falta" : "quedan " + a.faltasPermitidas + " faltas") + " de las " + a.restantes + " sesiones que quedan.";
+function faltas(a) {
+  if (a.estado === "perdida") return "ya no llegas al mínimo";
+  if (a.faltasPermitidas == null) return "";
+  if (a.restantes === 0) return "sin sesiones pendientes";
+  if (a.faltasPermitidas <= 0) return "0 faltas de " + a.restantes;
+  return (a.faltasPermitidas === 1 ? "1 falta" : a.faltasPermitidas + " faltas") + " de " + a.restantes;
 }
 function pintar() {
-  let html = '<div class="cabecera"><div><h1>Asistencia</h1><div class="sub">Mínimo exigido: ' + datos.umbral + " %</div></div></div>";
+  let html = '<div class="cabecera"><div><h1>Asistencia</h1><div class="sub">Mínimo exigido: ' + datos.umbral + " % · la línea negra marca el mínimo; lo claro, tu máximo posible</div></div></div>";
   if (datos.abiertas.length)
-    html += '<div class="panel" style="background:var(--info);margin-bottom:12px"><strong>📍 Puedes marcar asistencia ahora</strong>' +
-      datos.abiertas.map((s) => '<div class="fila" style="justify-content:space-between;margin-top:8px"><div>' + esc(s.actividad) + '<div class="sub">' + esc(s.curso) + " · " + esc(s.cuando) +
-        "</div></div>" + boton(s.url, "Marcar en Moodle", true) + "</div>").join("") + "</div>";
+    html += datos.abiertas.map((s) => '<div class="panel fila" style="background:var(--info);margin-bottom:6px;justify-content:space-between"><div>📍 <strong>Sesión abierta:</strong> ' +
+      esc(s.actividad) + ' <span class="sub">' + esc(s.curso) + " · " + esc(s.cuando) + "</span></div>" + boton(s.url, "Marcar en Moodle", true) + "</div>").join("");
   if (!datos.materias.length) { raiz.innerHTML = html + '<div class="panel vacio">No encontré actividades de asistencia en tus cursos.</div>'; return; }
+  html += '<table><tr><th>Actividad</th><th style="width:34%">Asistencia</th><th class="num"></th><th class="num">Faltas que te quedan</th></tr>';
   for (const m of datos.materias) {
-    html += "<h2>" + esc(m.curso) + '</h2><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px">';
+    html += '<tr style="background:var(--panel)"><td colspan="4"><strong>' + esc(m.curso) + "</strong></td></tr>";
     for (const a of m.actividades) {
       const [clase, texto] = ESTADO[a.estado] ?? ["", a.estado];
-      html += '<div class="panel"><div class="fila" style="justify-content:space-between;align-items:flex-start"><div>' + enlace(a.url, a.nombre) + "</div>" +
-        '<span class="pastilla ' + clase + '">' + esc(texto) + "</span></div>" +
-        (a.porcentaje != null ? '<div style="font-size:24px;font-weight:700;margin-top:6px">' + pct(a.porcentaje) + "</div>" + barra(a) +
-          '<div class="sub">' + a.registradas + " de " + a.total + " sesiones registradas · máximo posible " + pct(a.maximo) + "</div>" : "") +
-        '<div style="margin-top:6px">' + esc(frase(a)) + "</div></div>";
+      html += "<tr><td>" + enlace(a.url, a.nombre) + "</td><td>" + barra(a) + '</td><td class="num"><strong>' + pct(a.porcentaje) + "</strong></td>" +
+        '<td class="num"><span class="pastilla ' + clase + '" title="' + esc(texto) + '">' + esc(faltas(a) || texto) + "</span></td></tr>";
     }
-    html += "</div>";
   }
-  raiz.innerHTML = html + '<p class="sub">El máximo posible supone que asistes a todas las sesiones que quedan; cada falta se cuenta como 0 puntos.</p>';
+  raiz.innerHTML = html + '</table><p class="sub">El máximo posible supone que asistes a todas las sesiones que quedan; cada falta cuenta como 0 puntos.</p>';
 }
 `;
 

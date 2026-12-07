@@ -14,6 +14,8 @@
   - `ver_tarea`: fechas, enunciado, estado de la entrega y comentario del profesor, como en Moodle.
   - `asistencia`: una barra por parcial con la línea del mínimo (80 % por defecto), cuántas faltas
     quedan y, si hay una sesión abierta, el botón para marcarla en Moodle.
+- **Asistencia mínima configurable:** `MOODLE_ASISTENCIA_MINIMA` (y "Minimum attendance" en la
+  configuración del `.mcpb`). Ahora es 70 % por defecto (antes 80 %).
 - El texto de siempre no cambia: los clientes sin widgets y el asistente lo siguen recibiendo. El widget
   recibe además los datos (`structuredContent`), que pasan por el mismo filtro que el texto (sin token,
   y con alias en modo anónimo). El widget no hace peticiones de red: CSP vacía, sin dominios externos.

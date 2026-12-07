@@ -30,7 +30,8 @@
         "MOODLE_TZ": "${user_config.timezone}",
         "MOODLE_ESCRITURA": "${user_config.enable_write}",
         "MOODLE_ANONIMO": "${user_config.anonymous}",
-        "MOODLE_PAGINAS_POR_LECTURA": "${user_config.pdf_pages_per_read}"
+        "MOODLE_PAGINAS_POR_LECTURA": "${user_config.pdf_pages_per_read}",
+        "MOODLE_ASISTENCIA_MINIMA": "${user_config.attendance_minimum}"
       }
     }
   },
@@ -77,6 +78,15 @@
       "default": 5,
       "min": 1,
       "max": 20
+    },
+    "attendance_minimum": {
+      "type": "number",
+      "title": "Minimum attendance (%)",
+      "description": "Attendance percentage your institution requires; used to tell you how many absences you have left.",
+      "required": false,
+      "default": 70,
+      "min": 1,
+      "max": 100
     }
   },
   "tools": [

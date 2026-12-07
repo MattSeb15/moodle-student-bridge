@@ -272,6 +272,7 @@ usa tu propio servidor con `NTFY_SERVER` y `NTFY_TOKEN`.
 | `MOODLE_TZ` | Zona horaria para fechas (por defecto la del sistema) |
 | `MOODLE_DESCARGAS` | Carpeta para archivos descargados (por defecto `~/Downloads/moodle-student-bridge`) |
 | `MOODLE_PAGINAS_POR_LECTURA` | Páginas de un PDF escaneado que se envían como imágenes por llamada (por defecto `5`, máx. `20`) |
+| `MOODLE_ASISTENCIA_MINIMA` | Porcentaje mínimo de asistencia que exige tu institución (por defecto `70`) |
 | `MOODLE_OCULTAR_NO_SOPORTADAS` | `0` para mostrar también las herramientas que tu Moodle no admite (por defecto se ocultan) |
 | `NTFY_TOPIC`, `NTFY_SERVER`, `NTFY_TOKEN` | Recordatorios |
 | `RECORDAR_HORAS`, `INTERVALO_MIN` | Cuándo avisar (por defecto `24,3` y `60`) |

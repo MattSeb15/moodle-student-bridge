@@ -268,6 +268,7 @@ own server with `NTFY_SERVER` and `NTFY_TOKEN`.
 | `MOODLE_TZ` | Time zone for dates (defaults to the system's) |
 | `MOODLE_DESCARGAS` | Download folder (default `~/Downloads/moodle-student-bridge`) |
 | `MOODLE_PAGINAS_POR_LECTURA` | Pages of a scanned PDF sent as images per call (default `5`, max `20`) |
+| `MOODLE_ASISTENCIA_MINIMA` | Minimum attendance percentage your institution requires (default `70`) |
 | `MOODLE_OCULTAR_NO_SOPORTADAS` | `0` to also show tools your Moodle doesn't support (hidden by default) |
 | `MOODLE_ESCRITURA` | `1` to enable write mode (off by default) |
 | `MOODLE_ANONIMO` | `1` to show classmates as aliases |
