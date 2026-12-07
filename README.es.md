@@ -52,6 +52,10 @@ Cursos y tareas se pueden indicar por id o por parte del nombre (`"fisica"`, `"s
 Ejemplos rápidos: *"¿Qué tengo pendiente esta semana?"*, *"Revisa la tarea del proyecto de Física y hazme
 un plan según la rúbrica"*, *"Lee el PDF de Leyes de Kepler y resúmelo"*, *"¿Cómo voy en Física?"*, *"¿Con quién me tocó el grupo de Cálculo?"*.
 
+## Widgets
+
+En los clientes que soportan [MCP Apps](https://github.com/modelcontextprotocol/ext-apps) (Claude, ChatGPT, VS Code…), el resumen semanal, la línea de tiempo, el calendario, los cursos, la página del curso, los participantes, las calificaciones, la asistencia, las tareas, los atrasados, los mensajes, los foros, las notificaciones, los grupos y los archivos privados se abren en una vista interactiva parecida a Moodle, con el botón **📤 Entregar en Moodle**. Las acciones `preparar_*` muestran una vista previa (se siguen confirmando en el chat). Los demás clientes reciben el mismo texto de siempre. Ver [docs/WIDGETS.md](docs/WIDGETS.md).
+
 ## Comandos rápidos
 
 Prompts que combinan varias herramientas. En Claude aparecen como atajos:
@@ -268,6 +272,7 @@ usa tu propio servidor con `NTFY_SERVER` y `NTFY_TOKEN`.
 | `MOODLE_TZ` | Zona horaria para fechas (por defecto la del sistema) |
 | `MOODLE_DESCARGAS` | Carpeta para archivos descargados (por defecto `~/Downloads/moodle-student-bridge`) |
 | `MOODLE_PAGINAS_POR_LECTURA` | Páginas de un PDF escaneado que se envían como imágenes por llamada (por defecto `5`, máx. `20`) |
+| `MOODLE_ASISTENCIA_MINIMA` | Porcentaje mínimo de asistencia que exige tu institución (por defecto `70`; `0` si no exige) |
 | `MOODLE_OCULTAR_NO_SOPORTADAS` | `0` para mostrar también las herramientas que tu Moodle no admite (por defecto se ocultan) |
 | `NTFY_TOPIC`, `NTFY_SERVER`, `NTFY_TOKEN` | Recordatorios |
 | `RECORDAR_HORAS`, `INTERVALO_MIN` | Cuándo avisar (por defecto `24,3` y `60`) |

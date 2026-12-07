@@ -51,10 +51,10 @@ export function parsearFormularioAsistencia(html = "") {
 }
 
 /**
- * Situación frente a un umbral (p. ej. 80 %). Usa los puntos que da Moodle: cada falta resta los
+ * Situación frente a un umbral (p. ej. 70 %). Usa los puntos que da Moodle: cada falta resta los
  * puntos de una sesión (se asume que una falta vale 0 puntos).
  */
-export function evaluarAsistencia(stats, umbral = 80) {
+export function evaluarAsistencia(stats, umbral = asistenciaMinima()) {
   const registradas = numero(stats.sessionscompleted) ?? 0;
   const total = numero(stats.sessionstotal) ?? registradas;
   const pts = fraccion(stats.pointssessionscompleted);
@@ -72,6 +72,27 @@ export function evaluarAsistencia(stats, umbral = 80) {
   else if (faltasPermitidas != null && faltasPermitidas <= 1 && restantes > 0) estado = "justo";
   else estado = "ok";
   return { registradas, total, restantes, actual, maxPct, faltasPermitidas: faltasPermitidas == null ? null : Math.min(faltasPermitidas, restantes), estado };
+}
+
+/** Asistencia mínima exigida (MOODLE_ASISTENCIA_MINIMA, 70 % por defecto; 0 = la institución no exige mínimo). */
+export function asistenciaMinima() {
+  const v = process.env.MOODLE_ASISTENCIA_MINIMA;
+  const n = Number(v);
+  return v != null && v !== "" && Number.isFinite(n) && n >= 0 && n <= 100 ? n : 70;
+}
+
+/**
+ * Total de una materia: promedio simple de los porcentajes de sus asistencias (p. ej. primer y segundo
+ * parcial). Con una sola asistencia, el total es esa misma.
+ */
+export function totalAsistencia(actividades, umbral) {
+  const con = actividades.filter((a) => a.porcentaje != null);
+  if (!con.length) return null;
+  const prom = (k) => Math.round((con.reduce((s, a) => s + (a[k] ?? a.porcentaje), 0) / con.length) * 10) / 10;
+  const porcentaje = prom("porcentaje");
+  const maximo = prom("maximo");
+  const estado = !umbral ? "sinminimo" : porcentaje >= umbral ? "pasa" : maximo >= umbral ? "riesgo" : "perdida";
+  return { porcentaje, maximo, partes: con.length, estado };
 }
 
 const ICONO = { ok: "✅", justo: "🟡", riesgo: "⚠", perdida: "⛔" };
@@ -98,16 +119,18 @@ export function registrarAsistencia({ herramienta, moodle, resolverCurso, confir
 
   herramienta(
     "asistencia",
-    "Tu asistencia en cada materia y parcial: porcentaje, sesiones registradas/totales, máximo alcanzable y cuántas faltas más puedes tener sin bajar del umbral (por defecto 80 %). También avisa si hay una sesión abierta para marcar ahora.",
+    "Tu asistencia en cada materia y parcial: porcentaje, sesiones registradas/totales, máximo alcanzable y cuántas faltas más puedes tener sin bajar del mínimo exigido (70 % por defecto, configurable). También avisa si hay una sesión abierta para marcar ahora.",
     {
       curso: z.string().optional(),
-      umbral: z.number().min(1).max(100).default(80).describe("Porcentaje mínimo exigido (por defecto 80)"),
+      umbral: z.number().min(0).max(100).optional().describe("Porcentaje mínimo de asistencia exigido (por defecto el configurado, 70 %; 0 si la institución no exige mínimo)"),
     },
-    async ({ curso, umbral = 80 }) => {
+    async ({ curso, umbral = asistenciaMinima() }) => {
       const mods = await actividades(curso);
-      if (!mods.length) return "No encontré actividades de asistencia en tus cursos.";
+      const url = (mod) => `${moodle().url}/mod/attendance/view.php?id=${mod.id}`;
+      const datos = { umbral, abiertas: [], materias: [] };
+      if (!mods.length) return { texto: "No encontré actividades de asistencia en tus cursos: tu institución puede no registrarla en Moodle.", datos };
       const vistas = await Promise.all(mods.map((mod) => vista(mod).then((v) => ({ mod, v })).catch((e) => ({ mod, error: e.message }))));
-      const partes = [`# Asistencia (umbral ${umbral} %)`];
+      const partes = [umbral ? `# Asistencia (mínimo ${umbral} %)` : "# Asistencia (tu institución no exige un mínimo)"];
       const abiertas = [];
       const porCurso = new Map();
       for (const x of vistas) {
@@ -117,23 +140,36 @@ export function registrarAsistencia({ herramienta, moodle, resolverCurso, confir
       const alertas = [];
       for (const lista of porCurso.values()) {
         partes.push("", `## ${lista[0].mod.curso.fullname}`);
+        const materia = { curso: lista[0].mod.curso.fullname, actividades: [] };
+        datos.materias.push(materia);
         for (const { mod, v, error } of lista) {
+          const act = { nombre: mod.name, url: url(mod), estado: "vacia", mensaje: null };
+          materia.actividades.push(act);
           if (error) {
             partes.push(`- ${mod.name}: (no se pudo leer: ${error})`);
+            act.estado = "error";
+            act.mensaje = `No se pudo leer: ${error}`;
             continue;
           }
-          for (const s of v.sesiones) abiertas.push(`- ${mod.curso.fullname} · ${mod.name} · ${s.cuando} (sesión ${s.sessid})`);
+          for (const s of v.sesiones) {
+            abiertas.push(`- ${mod.curso.fullname} · ${mod.name} · ${s.cuando} (sesión ${s.sessid})`);
+            datos.abiertas.push({ curso: mod.curso.fullname, actividad: mod.name, cuando: s.cuando, url: url(mod) });
+          }
           if (!Object.keys(v.stats).length) {
             partes.push(`- ${mod.name}: sin sesiones registradas todavía`);
+            act.mensaje = "Sin sesiones registradas todavía";
             continue;
           }
           const e = evaluarAsistencia(v.stats, umbral);
           if (e.estado === "vacia") {
             partes.push(`- ${mod.name}: todavía no tiene sesiones`);
+            act.mensaje = "Todavía no tiene sesiones";
             continue;
           }
-          const faltas =
-            e.estado === "perdida"
+          if (!umbral) e.estado = "ok";
+          const faltas = !umbral
+            ? ""
+            : e.estado === "perdida"
               ? "ya no se puede llegar al umbral aunque asistas a todo"
               : e.faltasPermitidas == null
                 ? ""
@@ -145,7 +181,29 @@ export function registrarAsistencia({ herramienta, moodle, resolverCurso, confir
           partes.push(
             `- ${ICONO[e.estado]} **${mod.name}**: ${v.stats.percentagesessionscompleted ?? "—"} en ${e.registradas} sesiones registradas (de ${e.total}) · máximo posible ${v.stats.maxpossiblepercentage ?? "—"}${faltas ? ` · ${faltas}` : ""}`,
           );
+          Object.assign(act, {
+            estado: e.estado,
+            porcentaje: e.actual,
+            maximo: e.maxPct,
+            registradas: e.registradas,
+            total: e.total,
+            restantes: e.restantes,
+            faltasPermitidas: e.faltasPermitidas,
+            mensaje: faltas || null,
+          });
           if (["riesgo", "perdida", "justo"].includes(e.estado)) alertas.push(`${ICONO[e.estado]} ${mod.curso.fullname} · ${mod.name}: ${faltas || `${v.stats.percentagesessionscompleted} (< ${umbral} %)`}`);
+        }
+      }
+      for (const m of datos.materias) {
+        m.total = totalAsistencia(m.actividades, umbral);
+        if (m.total && m.actividades.length > 1) {
+          const i = partes.indexOf(`## ${m.curso}`);
+          const lin = `  **Total (promedio de ${m.total.partes}): ${String(m.total.porcentaje).replace(".", ",")} %**${
+            m.total.estado === "pasa" ? " ✅ cumple el mínimo" : m.total.estado === "riesgo" ? " ⚠ por debajo del mínimo (aún alcanzable)" : m.total.estado === "perdida" ? " ⛔ ya no alcanza el mínimo" : ""
+          }`;
+          let j = i + 1;
+          while (j < partes.length && partes[j].startsWith("- ")) j++;
+          partes.splice(j, 0, lin);
         }
       }
       if (abiertas.length)
@@ -156,8 +214,9 @@ export function registrarAsistencia({ herramienta, moodle, resolverCurso, confir
         "Notas: \"máximo posible\" supone que asistes a todas las sesiones que quedan; las faltas se calculan suponiendo que valen 0 puntos. " +
           "Moodle no expone el detalle sesión por sesión a la app (los \"?\" de la web); para justificar una ausencia futura escríbele al profesor.",
       );
-      return partes.join("\n");
+      return { texto: partes.join("\n"), datos };
     },
+    { ui: "asistencia" },
   );
 
   if (!escritura || !confirmaciones) return;
@@ -221,5 +280,6 @@ export async function ejecutarAsistencia(m, acc) {
   return {
     texto: `✔ Asistencia registrada: ${acc.estado} · ${acc.nombre}\nAhora: ${despues.stats.percentagesessionscompleted ?? "—"} en ${despues.stats.sessionscompleted ?? "?"} sesiones registradas.\nRegistrado el ${fecha(Math.floor(Date.now() / 1000))}.`,
     detalle: { sessid: acc.sessid, estado: acc.estado },
+    enlace: `${m.url}/mod/attendance/view.php?id=${acc.cmid}`,
   };
 }

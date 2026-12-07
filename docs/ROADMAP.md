@@ -86,7 +86,14 @@ Diseño:
 - `leer_archivo`: Word en Markdown, Excel como tablas, PDF por páginas y PDFs escaneados como imágenes.
 - Herramientas ocultas según lo que admite cada Moodle y guía [COMPATIBILIDAD.md](COMPATIBILIDAD.md).
 
+## ✅ Widgets (v1.11.0)
+
+- Vistas interactivas (MCP Apps) con aspecto de Moodle: línea de tiempo con "Entregar en Moodle", calendario del
+  mes, mis cursos, participantes, calificaciones por categorías, resumen de notas, la página de una tarea,
+  la asistencia (con total por promedio), panel de inicio, trabajos atrasados, página del curso, mensajes,
+  anuncios y foros, notificaciones, mis grupos, archivos privados y la vista previa de las acciones preparar_*.
+- Los clientes sin MCP Apps siguen recibiendo el mismo texto. Ver [WIDGETS.md](WIDGETS.md).
+
 ## Próximo
 
-- **1.11:** primeros widgets (MCP Apps): vencimientos con botón "Entregar en Moodle" y resumen de notas.
 - **2.0:** servidor multiusuario (OAuth, tokens cifrados, borrar mis datos) y conexión sin F12.

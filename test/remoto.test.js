@@ -107,3 +107,25 @@ test("servidor remoto: el modo restringido exige su propia llave en remoto", asy
     }
   }
 });
+
+test("una sesión desconocida (servidor reiniciado) se atiende igual en vez de dar 404", async () => {
+  const { iniciarRemoto } = await import("../src/remoto.js");
+  const { McpServer } = await import("@modelcontextprotocol/sdk/server/mcp.js");
+  const crear = () => {
+    const s = new McpServer({ name: "x", version: "1" });
+    s.registerTool("hola", { description: "h" }, async () => ({ content: [{ type: "text", text: "hola!" }] }));
+    return s;
+  };
+  const r = await iniciarRemoto(crear, { puerto: 0, host: "127.0.0.1", clave: "k".repeat(43), silencioso: true });
+  try {
+    const res = await fetch(`http://127.0.0.1:${r.puerto}/mcp/${"k".repeat(43)}`, {
+      method: "POST",
+      headers: { "content-type": "application/json", accept: "application/json, text/event-stream", "mcp-session-id": "de-antes-del-reinicio", "mcp-protocol-version": "2025-06-18" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "hola", arguments: {} } }),
+    });
+    assert.equal(res.status, 200);
+    assert.match(await res.text(), /hola!/);
+  } finally {
+    await r.cerrar();
+  }
+});

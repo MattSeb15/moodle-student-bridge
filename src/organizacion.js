@@ -118,14 +118,20 @@ export function registrarOrganizacion({ herramienta, moodle, resolverCurso, remo
       const cursos = c ? [c] : await m.cursos();
       const porId = new Map(cursos.map((x) => [x.id, x]));
       const ahora = Math.floor(Date.now() / 1000);
+      // El widget muestra el mes completo: se piden también los eventos del mes que ya pasaron (con un día de
+      // margen por la zona horaria) y hasta fin de mes; el texto sigue siendo solo "próximos N días".
+      const hoy = new Date();
+      const inicioMes = Math.floor(Date.UTC(hoy.getUTCFullYear(), hoy.getUTCMonth(), 1) / 1000) - 86400;
+      const finMes = Math.floor(Date.UTC(hoy.getUTCFullYear(), hoy.getUTCMonth() + 1, 1) / 1000) + 86400;
       const r = await m.llamar("core_calendar_get_calendar_events", {
         events: { courseids: cursos.map((x) => x.id) },
-        options: { userevents: 1, siteevents: c ? 0 : 1, timestart: ahora - 3600, timeend: ahora + dias * 86400 },
+        options: { userevents: 1, siteevents: c ? 0 : 1, timestart: Math.min(ahora - 3600, inicioMes), timeend: Math.max(ahora + dias * 86400, finMes) },
       });
-      const eventos = (r.events ?? [])
+      const delMes = (r.events ?? [])
         .filter((e) => e.visible !== 0 && (!c || e.courseid === c.id || !e.courseid))
         .filter((e) => tipo === "todo" || categoriaEvento(e) === tipo)
         .sort((a, b) => a.timestart - b.timestart);
+      const eventos = delMes.filter((e) => e.timestart + (e.timeduration || 0) >= ahora - 3600 && e.timestart <= ahora + dias * 86400);
 
       const partes = [`# Calendario · próximos ${dias} días${c ? ` · ${c.fullname}` : ""}${tipo !== "todo" ? ` · ${tipo}` : ""}`];
       if (!eventos.length) partes.push("No hay eventos en ese período.");
@@ -164,8 +170,24 @@ export function registrarOrganizacion({ herramienta, moodle, resolverCurso, remo
           "Google Calendar → Otros calendarios → + → Desde URL. ⚠ Este enlace permite ver tu calendario: no lo compartas.",
         );
       }
-      return partes.join("\n");
+      const datos = {
+        dias,
+        curso: c?.fullname ?? null,
+        calendario: `${m.url}/calendar/view.php?view=month`,
+        eventos: delMes.map((e) => ({
+          nombre: nombreEvento(e),
+          curso: porId.get(e.courseid) ? nombreMateria(porId.get(e.courseid)) : "",
+          tipo: categoriaEvento(e),
+          etiqueta: (TIPO_EVENTO[e.eventtype] ?? e.eventtype ?? "").replace(/^\P{L}+/u, ""),
+          inicio: e.timestart,
+          duracion: e.timeduration || 0,
+          lugar: e.location || null,
+          url: `${m.url}/calendar/view.php?view=day&time=${e.timestart}`,
+        })),
+      };
+      return { texto: partes.join("\n"), datos };
     },
+    { ui: "calendario" },
   );
 
   herramienta(
@@ -180,10 +202,20 @@ export function registrarOrganizacion({ herramienta, moodle, resolverCurso, remo
         .filter((g) => porId.has(g.courseid))
         .map((g) => ({ ...g, curso: porId.get(g.courseid), num: g.rawgrade == null || g.rawgrade === "" ? null : Number(g.rawgrade) }))
         .sort((a, b) => (a.num ?? Infinity) - (b.num ?? Infinity));
-      if (!filas.length) return "No hay calificaciones visibles todavía.";
       const conNota = filas.filter((f) => f.num != null);
       const promedio = conNota.length ? conNota.reduce((s, f) => s + f.num, 0) / conNota.length : null;
-      return [
+      const datos = {
+        promedio,
+        materias: filas.map((f) => ({
+          materia: nombreMateria(f.curso),
+          nota: f.grade && f.grade !== "-" ? f.grade : null,
+          num: f.num,
+          puesto: f.rank ?? null,
+          url: `${m.url}/grade/report/user/index.php?id=${f.courseid}`,
+        })),
+      };
+      if (!filas.length) return { texto: "No hay calificaciones visibles todavía.", datos };
+      const texto = [
         "# Resumen de notas",
         ...filas.map((f) => `- ${nombreMateria(f.curso)}: ${f.grade && f.grade !== "-" ? f.grade : "sin nota"}${f.rank ? ` · puesto ${f.rank}` : ""}`),
         "",
@@ -193,7 +225,9 @@ export function registrarOrganizacion({ herramienta, moodle, resolverCurso, remo
       ]
         .filter(Boolean)
         .join("\n");
+      return { texto, datos };
     },
+    { ui: "notas" },
   );
 
   herramienta(
@@ -213,11 +247,16 @@ export function registrarOrganizacion({ herramienta, moodle, resolverCurso, remo
       const recuperables = [];
       const perdidas = [];
       const borradores = [];
+      const datos = { dias, recuperables: [], borradores: [], perdidas: [], cuestionarios: [] };
       tareas.forEach((t, i) => {
         const a = analisis[i];
         if (!a || (!a.archivosOn && !a.textoOn)) return; // sin entrega en línea
         if (a.status === "submitted" || a.la.graded || a.la.gradingstatus === "graded") return;
         const linea = `- [${t.id}] ${t.name} — ${nombreMateria({ fullname: t.curso })} · venció ${fecha(t.duedate)} (${hace(t.duedate)})`;
+        const base = { nombre: t.name, curso: nombreMateria({ fullname: t.curso }), vencio: t.duedate, url: `${m.url}/mod/assign/view.php?id=${t.cmid}` };
+        if (a.status === "draft") datos.borradores.push({ ...base, bloqueada: a.bloqueos.length > 0, entregar: a.bloqueos.length ? null : m.enlaceEntrega(t.cmid) });
+        else if (!a.bloqueos.length) datos.recuperables.push({ ...base, corte: t.cutoffdate || null, entregar: m.enlaceEntrega(t.cmid) });
+        else datos.perdidas.push({ ...base, motivo: a.bloqueos[0] });
         if (a.status === "draft") borradores.push(`${linea}\n  Está en BORRADOR: falta "Enviar para calificar".${a.bloqueos.length ? " ⛔ Ya no se puede enviar." : ""}`);
         else if (!a.bloqueos.length) recuperables.push(`${linea}\n  ${t.cutoffdate ? `Puedes entregar hasta el ${fecha(t.cutoffdate)} (${faltan(t.cutoffdate)})` : "Moodle todavía acepta la entrega"} · quedará como tardía`);
         else perdidas.push(`${linea}\n  ${a.bloqueos[0]}`);
@@ -227,9 +266,11 @@ export function registrarOrganizacion({ herramienta, moodle, resolverCurso, remo
       const estados = await enParalelo(qs, 6, (q) => m.estadoCuestionario(q.id));
       const sinIntento = qs.filter((q, i) => estados[i].intentos && !estados[i].intentos.some((x) => x.state === "finished"));
 
+      datos.cuestionarios = sinIntento.map((q) => ({ nombre: q.name, curso: nombreMateria({ fullname: q.curso }), cerro: q.timeclose }));
+      datos.revisadas = { tareas: tareas.length, cuestionarios: qs.length };
       const total = recuperables.length + perdidas.length + borradores.length + sinIntento.length;
-      if (!total) return `🎉 No tienes trabajos atrasados en los últimos ${dias} días (revisé ${tareas.length} tareas y ${qs.length} cuestionarios).`;
-      return [
+      if (!total) return { datos, texto: `🎉 No tienes trabajos atrasados en los últimos ${dias} días (revisé ${tareas.length} tareas y ${qs.length} cuestionarios).` };
+      const texto = [
         `# Trabajos atrasados · últimos ${dias} días`,
         ...(recuperables.length ? ["", `## ✅ Aún puedes entregarlos (${recuperables.length})`, ...recuperables] : []),
         ...(borradores.length ? ["", `## ⚠ En borrador sin enviar (${borradores.length})`, ...borradores] : []),
@@ -238,7 +279,9 @@ export function registrarOrganizacion({ herramienta, moodle, resolverCurso, remo
         "",
         `Revisé ${tareas.length} tareas y ${qs.length} cuestionarios. Las tareas sin entrega en línea no se cuentan.`,
       ].join("\n");
+      return { texto, datos };
     },
+    { ui: "atrasados" },
   );
 
   herramienta(
@@ -270,11 +313,23 @@ export function registrarOrganizacion({ herramienta, moodle, resolverCurso, remo
       const r = await m.llamar("core_message_get_conversation_messages", { currentuserid: userid, convid: id, newest: 1, limitnum: limite });
       const nombres = new Map((r.members ?? []).map((x) => [x.id, x.fullname]));
       const msgs = [...(r.messages ?? [])].reverse();
-      if (!msgs.length) return `# ${titulo}\n(sin mensajes)`;
-      return [
+      const datos = {
+        titulo,
+        url: `${m.url}/message/index.php?convid=${id}`,
+        mensajes: msgs.map((x) => ({
+          autor: x.useridfrom === userid ? "Tú" : nombres.get(x.useridfrom) ?? `usuario ${x.useridfrom}`,
+          tuyo: x.useridfrom === userid,
+          fecha: x.timecreated,
+          texto: htmlATexto(x.text).slice(0, 4000),
+        })),
+      };
+      if (!msgs.length) return { texto: `# ${titulo}\n(sin mensajes)`, datos };
+      const texto = [
         `# ${titulo} · últimos ${msgs.length} mensajes`,
         ...msgs.map((x) => `\n**${x.useridfrom === userid ? "Tú" : nombres.get(x.useridfrom) ?? `usuario ${x.useridfrom}`}** · ${fecha(x.timecreated)}\n${htmlATexto(x.text)}`),
       ].join("\n");
+      return { texto, datos };
     },
+    { ui: "conversacion" },
   );
 }

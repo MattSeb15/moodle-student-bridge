@@ -319,6 +319,17 @@ export function validarContenido(a, { archivosNuevos = [], modo = "reemplazar", 
  * @param moodle       () => instancia Moodle
  * @param resolverTarea, resolverCurso  helpers de index.js
  */
+const RESULTADOS = {
+  entrega: ["Entrega guardada", "Ver la entrega en Moodle"],
+  borrar_entrega: ["Entrega eliminada", "Ver la tarea en Moodle"],
+  mensaje: ["Mensaje enviado", "Ver la conversación en Moodle"],
+  foro_respuesta: ["Respuesta publicada", "Ver la respuesta en el foro"],
+  foro_nueva: ["Discusión creada", "Ver la discusión en Moodle"],
+  foro_editar: ["Mensaje editado", "Ver el mensaje en el foro"],
+  foro_borrar: ["Mensaje borrado", "Ver la discusión en Moodle"],
+  asistencia: ["Asistencia registrada", "Ver mi asistencia en Moodle"],
+};
+
 export function registrarEscritura({ herramienta, moodle, resolverTarea, resolverCurso, resolverAlias = () => null, remoto = false, confirmaciones = new Confirmaciones() }) {
   const lineas = (titulo, items) => (items.length ? [`\n${titulo}`, ...items.map((i) => `- ${i}`)] : []);
 
@@ -508,7 +519,7 @@ export function registrarEscritura({ herramienta, moodle, resolverTarea, resolve
       if (!padre) throw new MoodleError("No encontré el mensaje al que responder.");
       if (padre.capabilities && padre.capabilities.reply === false) return "⛔ No puedes responder en esta discusión (cerrada, bloqueada o sin permiso).";
       const asuntoFinal = asunto ?? (padre.subject?.startsWith("Re:") ? padre.subject : `Re: ${padre.subject}`);
-      const codigo = confirmaciones.crear({ tipo: "foro_respuesta", postid: padre.id, asunto: asuntoFinal, texto, nombre: padre.subject });
+      const codigo = confirmaciones.crear({ tipo: "foro_respuesta", discusion: padre.discussionid ?? discusion, postid: padre.id, asunto: asuntoFinal, texto, nombre: padre.subject });
       return [
         `# Responder en el foro`,
         `A: "${padre.subject}" de ${padre.author?.fullname ?? "?"}`,
@@ -526,7 +537,7 @@ export function registrarEscritura({ herramienta, moodle, resolverTarea, resolve
     async ({ mensaje, texto, asunto }) => {
       const p = await postInfo(mensaje);
       if (!p.capabilities?.edit) return "⛔ No puedes editar este mensaje (no es tuyo o ya pasó el tiempo de edición).";
-      const codigo = confirmaciones.crear({ tipo: "foro_editar", postid: p.id, asunto: asunto ?? p.subject, texto, nombre: p.subject });
+      const codigo = confirmaciones.crear({ tipo: "foro_editar", discusion: p.discussionid, postid: p.id, asunto: asunto ?? p.subject, texto, nombre: p.subject });
       return [
         `# Editar mensaje "${p.subject}"`,
         `Texto actual:\n${htmlATexto(p.message).slice(0, 500)}`,
@@ -543,7 +554,7 @@ export function registrarEscritura({ herramienta, moodle, resolverTarea, resolve
       const p = await postInfo(mensaje);
       if (!p.capabilities?.delete) return "⛔ No puedes borrar este mensaje (no es tuyo, tiene respuestas o ya pasó el tiempo permitido).";
       const inicial = !p.parentid;
-      const codigo = confirmaciones.crear({ tipo: "foro_borrar", postid: p.id, nombre: p.subject });
+      const codigo = confirmaciones.crear({ tipo: "foro_borrar", discusion: inicial ? null : p.discussionid, postid: p.id, nombre: p.subject });
       return [
         `# Borrar mensaje "${p.subject}"`,
         htmlATexto(p.message).slice(0, 300),
@@ -568,7 +579,18 @@ export function registrarEscritura({ herramienta, moodle, resolverTarea, resolve
       try {
         const res = await ejecutar(m, acc, { aceptar_declaracion, resolverTarea });
         await registrar({ accion: acc.tipo, objetivo: acc.nombre, resultado: "ok", detalle: res.detalle });
-        return res.texto;
+        if (!RESULTADOS[acc.tipo]) return res.texto;
+        // Widget de resultado: qué se hizo y el enlace para comprobarlo en Moodle.
+        return {
+          texto: res.texto,
+          datos: {
+            titulo: RESULTADOS[acc.tipo][0],
+            nombre: acc.nombre ?? null,
+            detalle: res.texto.replace(/^✔\s*/, "").split("\n").filter((l) => !/^Revísala en:/.test(l)),
+            enlace: res.enlace ?? null,
+            boton: RESULTADOS[acc.tipo][1],
+          },
+        };
       } catch (e) {
         await registrar({ accion: acc.tipo, objetivo: acc.nombre, resultado: "error", error: e.message }).catch(() => {});
         throw e;
@@ -577,6 +599,7 @@ export function registrarEscritura({ herramienta, moodle, resolverTarea, resolve
         m.limpiarCache();
       }
     },
+    { ui: "resultado" },
   );
 
   herramienta(
@@ -613,7 +636,7 @@ export async function ejecutar(m, acc, { aceptar_declaracion, resolverTarea } = 
       if (r.status === false || r.warnings?.length) throw new MoodleError(`Moodle no eliminó la entrega: ${r.warnings?.map((w) => w.message).join("; ") || "sin detalle"}`);
       m.limpiarCache();
       const despues = await analizarTarea(m, t);
-      return { texto: `✔ Entrega eliminada de "${acc.nombre}". Estado ahora: ${despues.estado}.`, detalle: { assignid: acc.assignid } };
+      return { texto: `✔ Entrega eliminada de "${acc.nombre}". Estado ahora: ${despues.estado}.`, detalle: { assignid: acc.assignid }, enlace: `${m.url}/mod/assign/view.php?id=${t.cmid}` };
     }
     case "quiz_iniciar":
     case "quiz_enviar":
@@ -626,25 +649,26 @@ export async function ejecutar(m, acc, { aceptar_declaracion, resolverTarea } = 
       else r = await m.llamar("core_message_send_instant_messages", { messages: [{ touserid: acc.usuario, text: acc.texto, textformat: 2 }] });
       const enviado = Array.isArray(r) ? r[0] : r;
       if (enviado?.errormessage || enviado?.msgid === -1) throw new MoodleError(`Moodle rechazó el mensaje: ${enviado.errormessage}`);
-      return { texto: `✔ Mensaje enviado a ${acc.nombre}.`, detalle: { conversacion: acc.conversacion, usuario: acc.usuario, msgid: enviado?.id ?? enviado?.msgid } };
+      const enlace = acc.conversacion ? `${m.url}/message/index.php?convid=${acc.conversacion}` : acc.usuario ? `${m.url}/message/index.php?id=${acc.usuario}` : `${m.url}/message/index.php`;
+      return { texto: `✔ Mensaje enviado a ${acc.nombre}.`, detalle: { conversacion: acc.conversacion, usuario: acc.usuario, msgid: enviado?.id ?? enviado?.msgid }, enlace };
     }
     case "foro_respuesta": {
       const r = await m.llamar("mod_forum_add_discussion_post", { postid: acc.postid, subject: acc.asunto, message: acc.texto, messageformat: 2 });
-      return { texto: `✔ Respuesta publicada (id ${r.postid}).`, detalle: { postid: r.postid } };
+      return { texto: `✔ Respuesta publicada (id ${r.postid}).`, detalle: { postid: r.postid }, enlace: acc.discusion ? `${m.url}/mod/forum/discuss.php?d=${acc.discusion}#p${r.postid}` : null };
     }
     case "foro_nueva": {
       const r = await m.llamar("mod_forum_add_discussion", { forumid: acc.foro, subject: acc.asunto, message: acc.texto, messageformat: 2 });
-      return { texto: `✔ Discusión creada (id ${r.discussionid}).`, detalle: { discussionid: r.discussionid } };
+      return { texto: `✔ Discusión creada (id ${r.discussionid}).`, detalle: { discussionid: r.discussionid }, enlace: `${m.url}/mod/forum/discuss.php?d=${r.discussionid}` };
     }
     case "foro_editar": {
       const r = await m.llamar("mod_forum_update_discussion_post", { postid: acc.postid, subject: acc.asunto, message: acc.texto, messageformat: 2 });
       if (!r.status) throw new MoodleError(`Moodle no editó el mensaje: ${r.warnings?.map((w) => w.message).join("; ") || "sin detalle"}`);
-      return { texto: "✔ Mensaje editado.", detalle: { postid: acc.postid } };
+      return { texto: "✔ Mensaje editado.", detalle: { postid: acc.postid }, enlace: acc.discusion ? `${m.url}/mod/forum/discuss.php?d=${acc.discusion}#p${acc.postid}` : null };
     }
     case "foro_borrar": {
       const r = await m.llamar("mod_forum_delete_post", { postid: acc.postid });
       if (!r.status) throw new MoodleError(`Moodle no borró el mensaje: ${r.warnings?.map((w) => w.message).join("; ") || "sin detalle"}`);
-      return { texto: "✔ Mensaje borrado.", detalle: { postid: acc.postid } };
+      return { texto: "✔ Mensaje borrado.", detalle: { postid: acc.postid }, enlace: acc.discusion ? `${m.url}/mod/forum/discuss.php?d=${acc.discusion}` : null };
     }
     default:
       throw new MoodleError(`Acción desconocida: ${acc.tipo}`);
@@ -705,5 +729,6 @@ async function ejecutarEntrega(m, acc, { aceptar_declaracion, resolverTarea }) {
   return {
     texto: `✔ Entrega guardada en "${t.name}".\nEstado ahora: ${despues.estado}\nArchivos en Moodle: ${archivos}\nRevísala en: ${m.url}/mod/assign/view.php?id=${t.cmid}`,
     detalle: { assignid: t.id, estado: despues.status, archivos: despues.archivosActuales.map((f) => f.filename) },
+    enlace: `${m.url}/mod/assign/view.php?id=${t.cmid}`,
   };
 }

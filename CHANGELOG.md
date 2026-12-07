@@ -1,5 +1,50 @@
 # Changelog
 
+## 1.11.0 — 2026-12-06
+
+- **Widgets (MCP Apps):** en los clientes que los muestran (Claude, ChatGPT, VS Code y otros), estas
+  herramientas abren una vista interactiva con aspecto de Moodle, más fácil de leer (20 widgets):
+  - `proximos_vencimientos`: línea de tiempo por día, con la urgencia en color y el botón
+    **📤 Entregar en Moodle** en las tareas pendientes (los cuestionarios solo muestran la fecha).
+  - `calendario`: vista del mes con filtros por tipo; en pantallas angostas, agenda por días.
+  - `listar_cursos`: tarjetas de cursos con progreso y búsqueda.
+  - `participantes`: tabla con iniciales, roles, grupos, último acceso, búsqueda y filtro por rol.
+  - `calificaciones`: informe por categorías plegables, porcentaje en color y retroalimentación plegada.
+  - `resumen_notas`: todas las materias, de la nota más baja a la más alta, y el promedio.
+  - `ver_tarea`: fechas, enunciado, estado de la entrega y comentario del profesor, como en Moodle.
+  - `asistencia`: una columna por asistencia (por ejemplo, por parcial) y otra con el **total como
+    promedio**, que dice si cumples el mínimo. Barra con la línea del mínimo, cuántas faltas quedan y, si
+    hay una sesión abierta, el botón para marcarla. Funciona con una sola asistencia por materia y con
+    instituciones sin mínimo (`MOODLE_ASISTENCIA_MINIMA=0`).
+  - `resumen_semanal`: panel de inicio con contadores, vencidas, por entregar, anuncios y notificaciones.
+  - `trabajos_atrasados`: qué aún puedes entregar, borradores sin enviar, qué ya cerró y cuestionarios
+    sin intento.
+  - `ver_curso`: la página del curso con secciones plegables, ✓ de completado, archivos y búsqueda.
+  - `mensajes` y `ver_conversacion`: lista de chats con no leídos y la conversación en burbujas.
+  - `anuncios` y `ver_discusion`: anuncios con filtro por curso y la discusión con respuestas anidadas.
+  - `notificaciones`: la campana de Moodle, con filtro "Solo sin leer".
+  - `mis_grupos`: tus grupos por curso con sus integrantes.
+  - `confirmar`: qué se hizo y el botón para comprobarlo en Moodle.
+  - `archivos_privados`: tus archivos privados por carpeta, con búsqueda y orden.
+  - `preparar_*`: vista previa de la acción (qué quedará, avisos, bloqueos). Sin botón de confirmar:
+    se confirma en el chat como siempre, y el código no llega al widget.
+- **Textos largos plegables:** descripciones de actividades, resúmenes de sección y anuncios muestran
+  una vista previa y "Ver más" para leerlos completos (con sus tablas) dentro del widget. Los archivos
+  del profesor en una tarea salen plegados.
+- **Servidor remoto:** si se reinicia (despliegue o Render gratis que se duerme), las peticiones con la
+  sesión anterior se atienden igual en vez de fallar con "No se puede conectar".
+- **Tablas legibles:** las tablas que ponen los profesores (retroalimentación, enunciados, foros, mensajes)
+  ahora llegan como tablas Markdown al chat y se dibujan como tabla en los widgets, junto con listas y
+  enlaces.
+- **Asistencia mínima configurable:** `MOODLE_ASISTENCIA_MINIMA` (y "Minimum attendance" en la
+  configuración del `.mcpb`). Ahora es 70 % por defecto (antes 80 %).
+- El texto de siempre no cambia: los clientes sin widgets y el asistente lo siguen recibiendo. El widget
+  recibe además los datos (`structuredContent`), que pasan por el mismo filtro que el texto (sin token,
+  y con alias en modo anónimo). El widget no hace peticiones de red: CSP vacía, sin dominios externos.
+  Los enlaces se abren en Moodle con la sesión del navegador del estudiante.
+- Nueva dependencia: `@modelcontextprotocol/ext-apps` 1.7 (compatible con el SDK 1.x actual). Guía en
+  [docs/WIDGETS.md](docs/WIDGETS.md).
+
 ## 1.10.1 — 2026-12-06
 
 - **Entregas por Moodle en remoto:** `ver_tarea`, `listar_tareas`, `proximos_vencimientos` y

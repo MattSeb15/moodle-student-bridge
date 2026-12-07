@@ -65,6 +65,10 @@ The tool names are in Spanish, but Claude understands requests in any language.
 
 Courses and assignments can be referenced by id or by part of their name (`"physics"`, `"guide 6"`).
 
+## Widgets
+
+In clients that support [MCP Apps](https://github.com/modelcontextprotocol/ext-apps) (Claude, ChatGPT, VS Code…), the weekly summary, timeline, calendar, courses, course page, participants, grades, attendance, assignments, overdue work, messages, forums, notifications, groups and private files open an interactive, Moodle-like view with a **📤 Submit in Moodle** button. `preparar_*` actions show a preview (still confirmed in the chat). Other clients get the same text as before. See [docs/WIDGETS.md](docs/WIDGETS.md).
+
 ## Quick commands
 
 Prompts that combine several tools. In Claude they show up as shortcuts:
@@ -264,6 +268,7 @@ own server with `NTFY_SERVER` and `NTFY_TOKEN`.
 | `MOODLE_TZ` | Time zone for dates (defaults to the system's) |
 | `MOODLE_DESCARGAS` | Download folder (default `~/Downloads/moodle-student-bridge`) |
 | `MOODLE_PAGINAS_POR_LECTURA` | Pages of a scanned PDF sent as images per call (default `5`, max `20`) |
+| `MOODLE_ASISTENCIA_MINIMA` | Minimum attendance percentage your institution requires (default `70`; `0` if there is none) |
 | `MOODLE_OCULTAR_NO_SOPORTADAS` | `0` to also show tools your Moodle doesn't support (hidden by default) |
 | `MOODLE_ESCRITURA` | `1` to enable write mode (off by default) |
 | `MOODLE_ANONIMO` | `1` to show classmates as aliases |
