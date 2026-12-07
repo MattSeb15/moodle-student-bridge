@@ -510,45 +510,86 @@ function pintar() {
 }
 `;
 
-/** Asistencia: una fila por parcial con su barra, la línea del mínimo y cuántas faltas quedan. */
+/**
+ * Asistencia: una fila por materia, una columna por cada asistencia (primer parcial, segundo parcial…)
+ * y el total (promedio) para ver si se cumple el mínimo. Sirve también con una sola asistencia por
+ * materia o sin mínimo exigido (umbral 0).
+ */
 const ASISTENCIA = `
-const ESTADO = { ok: ["exito", "Al día"], justo: ["aviso", "Justo"], riesgo: ["peligro", "En riesgo"], perdida: ["peligro", "Perdida"], vacia: ["", "Sin sesiones"], error: ["peligro", "Error"] };
+const ESTADO = { ok: "exito", justo: "aviso", riesgo: "peligro", perdida: "peligro", vacia: "", error: "peligro" };
+const TOTAL = { pasa: ["exito", "Cumple"], riesgo: ["aviso", "Por debajo"], perdida: ["peligro", "No alcanza"], sinminimo: ["", ""] };
 const pct = (n) => (n == null ? "—" : n.toLocaleString("es", { maximumFractionDigits: 1 }) + " %");
-function barra(a) {
-  if (a.porcentaje == null) return '<div class="sub">' + esc(a.mensaje ?? "") + "</div>";
-  const color = a.estado === "ok" ? "var(--exito-fuerte)" : a.estado === "justo" ? "var(--aviso-fuerte)" : "var(--peligro-fuerte)";
-  const max = Math.min(100, a.maximo ?? a.porcentaje), actual = Math.min(100, a.porcentaje);
-  return '<div role="img" aria-label="' + esc("Asistencia " + pct(a.porcentaje) + ", máximo posible " + pct(a.maximo) + ", mínimo " + datos.umbral + " %") +
-    '" title="' + esc(a.registradas + " de " + a.total + " sesiones registradas · máximo posible " + pct(a.maximo)) +
-    '" style="position:relative;height:8px;border-radius:4px;background:var(--borde)">' +
-    '<div style="position:absolute;inset:0 auto 0 0;width:' + max + '%;border-radius:4px;background:' + color + ';opacity:.25"></div>' +
-    '<div style="position:absolute;inset:0 auto 0 0;width:' + actual + '%;border-radius:4px;background:' + color + '"></div>' +
-    '<div style="position:absolute;top:-3px;bottom:-3px;left:' + datos.umbral + '%;width:2px;background:var(--texto)"></div></div>';
+const color = (e) => (["ok", "pasa", "sinminimo"].includes(e) ? "var(--exito-fuerte)" : e === "justo" ? "var(--aviso-fuerte)" : "var(--peligro-fuerte)");
+function barra(valor, maximo, estado) {
+  if (valor == null) return "";
+  const c = color(estado), max = Math.min(100, maximo ?? valor), actual = Math.min(100, valor);
+  return '<div aria-hidden="true" style="position:relative;height:6px;border-radius:3px;background:var(--borde);margin-top:3px">' +
+    '<div style="position:absolute;inset:0 auto 0 0;width:' + max + '%;border-radius:3px;background:' + c + ';opacity:.25"></div>' +
+    '<div style="position:absolute;inset:0 auto 0 0;width:' + actual + '%;border-radius:3px;background:' + c + '"></div>' +
+    (datos.umbral ? '<div style="position:absolute;top:-2px;bottom:-2px;left:' + datos.umbral + '%;width:2px;background:var(--texto)"></div>' : "") + "</div>";
 }
 function faltas(a) {
-  if (a.estado === "perdida") return "ya no llegas al mínimo";
+  if (!datos.umbral) return "";
+  if (a.estado === "perdida") return "ya no llegas";
   if (a.faltasPermitidas == null) return "";
-  if (a.restantes === 0) return "sin sesiones pendientes";
+  if (a.restantes === 0) return "terminó";
   if (a.faltasPermitidas <= 0) return "0 faltas de " + a.restantes;
   return (a.faltasPermitidas === 1 ? "1 falta" : a.faltasPermitidas + " faltas") + " de " + a.restantes;
 }
+function celda(a) {
+  if (!a) return '<td class="sub">—</td>';
+  if (a.porcentaje == null) return '<td><div class="sub">' + enlace(a.url, a.mensaje ?? "Sin sesiones") + "</div></td>";
+  const f = faltas(a);
+  return '<td title="' + esc(a.nombre + ": " + a.registradas + " de " + a.total + " sesiones registradas · máximo posible " + pct(a.maximo)) + '">' +
+    '<div class="fila" style="justify-content:space-between"><button class="enlace" style="color:var(--texto);font-weight:700" data-url="' + esc(a.url) + '">' + pct(a.porcentaje) + "</button>" +
+    (f ? '<span class="pastilla ' + (ESTADO[a.estado] ?? "") + '">' + esc(f) + "</span>" : "") + "</div>" + barra(a.porcentaje, a.maximo, a.estado) + "</td>";
+}
+function celdaTotal(t) {
+  if (!t) return '<td class="sub">—</td>';
+  const [clase, txt] = TOTAL[t.estado] ?? ["", ""];
+  return '<td style="background:var(--panel)"><div class="fila" style="justify-content:space-between"><strong style="font-size:15px">' + pct(t.porcentaje) + "</strong>" +
+    (txt ? '<span class="pastilla ' + clase + '">' + txt + "</span>" : "") + "</div>" + barra(t.porcentaje, t.maximo, t.estado) + "</td>";
+}
+function encabezados(n) {
+  const cols = [];
+  for (let i = 0; i < n; i++) {
+    const nombres = [...new Set(datos.materias.filter((m) => m.actividades.length === n).map((m) => m.actividades[i]?.nombre).filter(Boolean))];
+    const corto = nombres.length === 1 ? nombres[0].replace(/^asistencia\\s+(del?\\s+)?/i, "") : "";
+    cols.push(corto ? corto[0].toUpperCase() + corto.slice(1) : n === 1 ? "Asistencia" : "Asistencia " + (i + 1));
+  }
+  return cols;
+}
 function pintar() {
-  let html = '<div class="cabecera"><div><h1>Asistencia</h1><div class="sub">Mínimo exigido: ' + datos.umbral + " % · la línea negra marca el mínimo; lo claro, tu máximo posible</div></div></div>";
+  const u = datos.umbral;
+  let html = '<div class="cabecera"><div><h1>Asistencia</h1><div class="sub">' +
+    (u ? "Mínimo exigido: " + u + " % · la línea negra marca el mínimo; lo claro, tu máximo posible" : "Tu institución no exige un mínimo de asistencia") + "</div></div></div>";
   if (datos.abiertas.length)
     html += datos.abiertas.map((s) => '<div class="panel fila" style="background:var(--info);margin-bottom:6px;justify-content:space-between"><div>📍 <strong>Sesión abierta:</strong> ' +
       esc(s.actividad) + ' <span class="sub">' + esc(s.curso) + " · " + esc(s.cuando) + "</span></div>" + boton(s.url, "Marcar en Moodle", true) + "</div>").join("");
-  if (!datos.materias.length) { raiz.innerHTML = html + '<div class="panel vacio">No encontré actividades de asistencia en tus cursos.</div>'; return; }
-  html += '<table><tr><th>Actividad</th><th style="width:34%">Asistencia</th><th class="num"></th><th class="num">Faltas que te quedan</th></tr>';
-  for (const m of datos.materias) {
-    html += '<tr style="background:var(--panel)"><td colspan="4"><strong>' + esc(m.curso) + "</strong></td></tr>";
-    for (const a of m.actividades) {
-      const [clase, texto] = ESTADO[a.estado] ?? ["", a.estado];
-      html += "<tr><td>" + enlace(a.url, a.nombre) + "</td><td>" + barra(a) + '</td><td class="num"><strong>' + pct(a.porcentaje) + "</strong></td>" +
-        '<td class="num"><span class="pastilla ' + clase + '" title="' + esc(texto) + '">' + esc(faltas(a) || texto) + "</span></td></tr>";
-    }
+  if (!datos.materias.length) {
+    raiz.innerHTML = html + '<div class="panel vacio">No hay actividades de asistencia en tus cursos. Puede que tu institución no la registre en Moodle.</div>';
+    return;
   }
-  raiz.innerHTML = html + '</table><p class="sub">El máximo posible supone que asistes a todas las sesiones que quedan; cada falta cuenta como 0 puntos.</p>';
+  const n = Math.max(...datos.materias.map((m) => m.actividades.length));
+  const conTotal = n > 1;
+  if (window.innerWidth < 560) {
+    for (const m of datos.materias) {
+      html += '<div class="panel" style="margin-bottom:6px"><strong>' + esc(m.curso) + '</strong><table style="margin-top:4px">' +
+        m.actividades.map((a) => '<tr><td style="width:45%">' + esc(a.nombre) + "</td>" + celda(a) + "</tr>").join("") +
+        (conTotal && m.actividades.length > 1 ? '<tr><td><strong>Total (promedio)</strong></td>' + celdaTotal(m.total) + "</tr>" : "") + "</table></div>";
+    }
+  } else {
+    html += '<table style="table-layout:fixed"><tr><th style="width:' + (conTotal ? 28 : 40) + '%">Materia</th>' +
+      encabezados(n).map((c) => "<th>" + esc(c) + "</th>").join("") + (conTotal ? "<th>Total (promedio)</th>" : "") + "</tr>";
+    for (const m of datos.materias)
+      html += "<tr><td><strong>" + esc(m.curso) + "</strong></td>" + Array.from({ length: n }, (_, i) => celda(m.actividades[i])).join("") +
+        (conTotal ? celdaTotal(m.total) : "") + "</tr>";
+    html += "</table>";
+  }
+  raiz.innerHTML = html + '<p class="sub">' + (conTotal ? "El total es el promedio de las asistencias de cada materia. " : "") +
+    "El máximo posible supone que asistes a todas las sesiones que quedan; cada falta cuenta como 0 puntos.</p>";
 }
+window.addEventListener("resize", () => datos && pintar());
 `;
 
 function pagina(titulo, codigo) {

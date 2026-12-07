@@ -132,3 +132,18 @@ test("asistencia mínima: 70 % por defecto y configurable con MOODLE_ASISTENCIA_
     else process.env.MOODLE_ASISTENCIA_MINIMA = antes;
   }
 });
+
+test("total de asistencia: promedio de los parciales, una sola asistencia y sin mínimo", async () => {
+  const { totalAsistencia, asistenciaMinima } = await import("../src/asistencia.js");
+  const dos = [{ porcentaje: 95, maximo: 95 }, { porcentaje: 60, maximo: 80 }];
+  assert.deepEqual(totalAsistencia(dos, 70), { porcentaje: 77.5, maximo: 87.5, partes: 2, estado: "pasa" });
+  assert.equal(totalAsistencia([{ porcentaje: 60, maximo: 75 }], 70).estado, "riesgo");
+  assert.equal(totalAsistencia([{ porcentaje: 60, maximo: 65 }], 70).estado, "perdida");
+  assert.equal(totalAsistencia([{ porcentaje: 40, maximo: 40 }], 0).estado, "sinminimo");
+  assert.equal(totalAsistencia([{ porcentaje: null }], 70), null);
+  const antes = process.env.MOODLE_ASISTENCIA_MINIMA;
+  process.env.MOODLE_ASISTENCIA_MINIMA = "0";
+  assert.equal(asistenciaMinima(), 0, "0 = la institución no exige mínimo");
+  if (antes === undefined) delete process.env.MOODLE_ASISTENCIA_MINIMA;
+  else process.env.MOODLE_ASISTENCIA_MINIMA = antes;
+});

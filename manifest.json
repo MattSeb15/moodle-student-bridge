@@ -82,10 +82,10 @@
     "attendance_minimum": {
       "type": "number",
       "title": "Minimum attendance (%)",
-      "description": "Attendance percentage your institution requires; used to tell you how many absences you have left.",
+      "description": "Attendance percentage your institution requires; used to tell you how many absences you have left. Use 0 if there is no minimum.",
       "required": false,
       "default": 70,
-      "min": 1,
+      "min": 0,
       "max": 100
     }
   },

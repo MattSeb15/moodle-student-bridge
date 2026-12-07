@@ -74,10 +74,25 @@ export function evaluarAsistencia(stats, umbral = asistenciaMinima()) {
   return { registradas, total, restantes, actual, maxPct, faltasPermitidas: faltasPermitidas == null ? null : Math.min(faltasPermitidas, restantes), estado };
 }
 
-/** Asistencia mínima exigida (MOODLE_ASISTENCIA_MINIMA, 70 % por defecto). */
+/** Asistencia mínima exigida (MOODLE_ASISTENCIA_MINIMA, 70 % por defecto; 0 = la institución no exige mínimo). */
 export function asistenciaMinima() {
-  const n = Number(process.env.MOODLE_ASISTENCIA_MINIMA);
-  return Number.isFinite(n) && n >= 1 && n <= 100 ? n : 70;
+  const v = process.env.MOODLE_ASISTENCIA_MINIMA;
+  const n = Number(v);
+  return v != null && v !== "" && Number.isFinite(n) && n >= 0 && n <= 100 ? n : 70;
+}
+
+/**
+ * Total de una materia: promedio simple de los porcentajes de sus asistencias (p. ej. primer y segundo
+ * parcial). Con una sola asistencia, el total es esa misma.
+ */
+export function totalAsistencia(actividades, umbral) {
+  const con = actividades.filter((a) => a.porcentaje != null);
+  if (!con.length) return null;
+  const prom = (k) => Math.round((con.reduce((s, a) => s + (a[k] ?? a.porcentaje), 0) / con.length) * 10) / 10;
+  const porcentaje = prom("porcentaje");
+  const maximo = prom("maximo");
+  const estado = !umbral ? "sinminimo" : porcentaje >= umbral ? "pasa" : maximo >= umbral ? "riesgo" : "perdida";
+  return { porcentaje, maximo, partes: con.length, estado };
 }
 
 const ICONO = { ok: "✅", justo: "🟡", riesgo: "⚠", perdida: "⛔" };
@@ -107,15 +122,15 @@ export function registrarAsistencia({ herramienta, moodle, resolverCurso, confir
     "Tu asistencia en cada materia y parcial: porcentaje, sesiones registradas/totales, máximo alcanzable y cuántas faltas más puedes tener sin bajar del mínimo exigido (70 % por defecto, configurable). También avisa si hay una sesión abierta para marcar ahora.",
     {
       curso: z.string().optional(),
-      umbral: z.number().min(1).max(100).optional().describe("Porcentaje mínimo de asistencia exigido (por defecto el configurado, 70 %)"),
+      umbral: z.number().min(0).max(100).optional().describe("Porcentaje mínimo de asistencia exigido (por defecto el configurado, 70 %; 0 si la institución no exige mínimo)"),
     },
     async ({ curso, umbral = asistenciaMinima() }) => {
       const mods = await actividades(curso);
       const url = (mod) => `${moodle().url}/mod/attendance/view.php?id=${mod.id}`;
       const datos = { umbral, abiertas: [], materias: [] };
-      if (!mods.length) return { texto: "No encontré actividades de asistencia en tus cursos.", datos };
+      if (!mods.length) return { texto: "No encontré actividades de asistencia en tus cursos: tu institución puede no registrarla en Moodle.", datos };
       const vistas = await Promise.all(mods.map((mod) => vista(mod).then((v) => ({ mod, v })).catch((e) => ({ mod, error: e.message }))));
-      const partes = [`# Asistencia (umbral ${umbral} %)`];
+      const partes = [umbral ? `# Asistencia (mínimo ${umbral} %)` : "# Asistencia (tu institución no exige un mínimo)"];
       const abiertas = [];
       const porCurso = new Map();
       for (const x of vistas) {
@@ -151,8 +166,10 @@ export function registrarAsistencia({ herramienta, moodle, resolverCurso, confir
             act.mensaje = "Todavía no tiene sesiones";
             continue;
           }
-          const faltas =
-            e.estado === "perdida"
+          if (!umbral) e.estado = "ok";
+          const faltas = !umbral
+            ? ""
+            : e.estado === "perdida"
               ? "ya no se puede llegar al umbral aunque asistas a todo"
               : e.faltasPermitidas == null
                 ? ""
@@ -175,6 +192,18 @@ export function registrarAsistencia({ herramienta, moodle, resolverCurso, confir
             mensaje: faltas || null,
           });
           if (["riesgo", "perdida", "justo"].includes(e.estado)) alertas.push(`${ICONO[e.estado]} ${mod.curso.fullname} · ${mod.name}: ${faltas || `${v.stats.percentagesessionscompleted} (< ${umbral} %)`}`);
+        }
+      }
+      for (const m of datos.materias) {
+        m.total = totalAsistencia(m.actividades, umbral);
+        if (m.total && m.actividades.length > 1) {
+          const i = partes.indexOf(`## ${m.curso}`);
+          const lin = `  **Total (promedio de ${m.total.partes}): ${String(m.total.porcentaje).replace(".", ",")} %**${
+            m.total.estado === "pasa" ? " ✅ cumple el mínimo" : m.total.estado === "riesgo" ? " ⚠ por debajo del mínimo (aún alcanzable)" : m.total.estado === "perdida" ? " ⛔ ya no alcanza el mínimo" : ""
+          }`;
+          let j = i + 1;
+          while (j < partes.length && partes[j].startsWith("- ")) j++;
+          partes.splice(j, 0, lin);
         }
       }
       if (abiertas.length)
