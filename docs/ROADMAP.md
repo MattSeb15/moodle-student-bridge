@@ -89,8 +89,9 @@ Diseño:
 ## ✅ Widgets (v1.11.0)
 
 - Vistas interactivas (MCP Apps) con aspecto de Moodle: línea de tiempo con "Entregar en Moodle", calendario del
-  mes, mis cursos, participantes, calificaciones por categorías, resumen de notas, la página de una tarea y
-  la asistencia.
+  mes, mis cursos, participantes, calificaciones por categorías, resumen de notas, la página de una tarea,
+  la asistencia (con total por promedio), panel de inicio, trabajos atrasados, página del curso, mensajes,
+  anuncios y foros, notificaciones, mis grupos y la vista previa de las acciones preparar_*.
 - Los clientes sin MCP Apps siguen recibiendo el mismo texto. Ver [WIDGETS.md](WIDGETS.md).
 
 ## Próximo

@@ -44,7 +44,7 @@ const TIPOS = { assign: "Tarea", quiz: "Cuestionario", forum: "Foro", workshop: 
 export const pendiente = (e) => e.action?.actionable !== false && !!e.action;
 
 /** Texto con lo importante de los próximos `dias`. Cada sección falla de forma independiente. */
-export async function resumen(m, { dias = 7 } = {}) {
+export async function resumen(m, { dias = 7, conDatos = false } = {}) {
   const ahora = Math.floor(Date.now() / 1000);
   const seguro = (p) => p.catch((e) => ({ error: e.message }));
 
@@ -55,21 +55,35 @@ export async function resumen(m, { dias = 7 } = {}) {
   ]);
 
   const s = [`# Resumen Moodle · ${fecha(ahora)}`];
+  const datos = { fecha: ahora, dias, porEntregar: [], vencidas: [], anuncios: [], notificaciones: null, errores: {} };
 
-  if (eventos.error) s.push("", `## Entregas\n(error: ${eventos.error})`);
-  else {
+  if (eventos.error) {
+    s.push("", `## Entregas\n(error: ${eventos.error})`);
+    datos.errores.entregas = eventos.error;
+  } else {
     const vencidas = eventos.filter((e) => e.timesort < ahora && pendiente(e));
     const proximas = eventos.filter((e) => e.timesort >= ahora);
     const porHacer = proximas.filter(pendiente);
     const hechas = proximas.filter((e) => !pendiente(e));
+    datos.porEntregar = porHacer.map(datosEvento);
+    datos.vencidas = vencidas.map(datosEvento);
     s.push("", `## Por entregar (próximos ${dias} días): ${porHacer.length}`);
     s.push(porHacer.length ? porHacer.map(formatearEvento).join("\n") : "Nada pendiente. 🎉");
     if (vencidas.length) s.push("", `## ⚠ Vencidas sin entregar (últimos 3 días): ${vencidas.length}`, vencidas.map(formatearEvento).join("\n"));
     if (hechas.length) s.push("", `## Con fecha próxima pero sin acción pendiente`, hechas.map((e) => `- ${nombreEvento(e)} (${faltan(e.timesort)})`).join("\n"));
   }
 
-  if (anuncios.error) s.push("", `## Anuncios\n(error: ${anuncios.error})`);
-  else if (anuncios.length) {
+  if (anuncios.error) {
+    s.push("", `## Anuncios\n(error: ${anuncios.error})`);
+    datos.errores.anuncios = anuncios.error;
+  } else if (anuncios.length) {
+    datos.anuncios = anuncios.map((d) => ({
+      titulo: d.name,
+      curso: d.curso,
+      fecha: d.created,
+      extracto: htmlATexto(d.message).replace(/\n+/g, " ").slice(0, 250),
+      url: `${m.url}/mod/forum/discuss.php?d=${d.discussion}`,
+    }));
     s.push("", `## Anuncios de profesores (últimos 7 días): ${anuncios.length}`);
     s.push(
       anuncios
@@ -78,13 +92,16 @@ export async function resumen(m, { dias = 7 } = {}) {
     );
   }
 
-  if (notifs.error) s.push("", `## Notificaciones\n(error: ${notifs.error})`);
-  else {
+  if (notifs.error) {
+    s.push("", `## Notificaciones\n(error: ${notifs.error})`);
+    datos.errores.notificaciones = notifs.error;
+  } else {
     const noLeidas = notifs.notifications.filter((n) => !n.read && !/inicio de sesi[oó]n|new sign-?in/i.test(n.subject));
+    datos.notificaciones = { sinLeer: notifs.unreadcount, lista: noLeidas.slice(0, 10).map((n) => ({ asunto: n.subject, fecha: n.timecreated, url: n.contexturl || null })) };
     s.push("", `## Notificaciones sin leer: ${notifs.unreadcount}`);
     if (noLeidas.length) s.push(noLeidas.slice(0, 10).map((n) => `- ${n.subject} (${fecha(n.timecreated)})`).join("\n"));
     if (noLeidas.length > 10) s.push(`… y ${noLeidas.length - 10} más (usa notificaciones).`);
   }
 
-  return s.join("\n");
+  return conDatos ? { texto: s.join("\n"), datos } : s.join("\n");
 }

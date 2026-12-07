@@ -2,8 +2,8 @@
 
 ## 1.11.0 — 2026-12-06
 
-- **Widgets (MCP Apps):** en los clientes que los muestran (Claude, ChatGPT, VS Code y otros), ocho
-  herramientas abren una vista interactiva con aspecto de Moodle, más fácil de leer:
+- **Widgets (MCP Apps):** en los clientes que los muestran (Claude, ChatGPT, VS Code y otros), estas
+  herramientas abren una vista interactiva con aspecto de Moodle, más fácil de leer (18 widgets):
   - `proximos_vencimientos`: línea de tiempo por día, con la urgencia en color y el botón
     **📤 Entregar en Moodle** en las tareas pendientes (los cuestionarios solo muestran la fecha).
   - `calendario`: vista del mes con filtros por tipo; en pantallas angostas, agenda por días.
@@ -12,8 +12,20 @@
   - `calificaciones`: informe por categorías plegables, porcentaje en color y retroalimentación plegada.
   - `resumen_notas`: todas las materias, de la nota más baja a la más alta, y el promedio.
   - `ver_tarea`: fechas, enunciado, estado de la entrega y comentario del profesor, como en Moodle.
-  - `asistencia`: una barra por parcial con la línea del mínimo (80 % por defecto), cuántas faltas
-    quedan y, si hay una sesión abierta, el botón para marcarla en Moodle.
+  - `asistencia`: una columna por asistencia (por ejemplo, por parcial) y otra con el **total como
+    promedio**, que dice si cumples el mínimo. Barra con la línea del mínimo, cuántas faltas quedan y, si
+    hay una sesión abierta, el botón para marcarla. Funciona con una sola asistencia por materia y con
+    instituciones sin mínimo (`MOODLE_ASISTENCIA_MINIMA=0`).
+  - `resumen_semanal`: panel de inicio con contadores, vencidas, por entregar, anuncios y notificaciones.
+  - `trabajos_atrasados`: qué aún puedes entregar, borradores sin enviar, qué ya cerró y cuestionarios
+    sin intento.
+  - `ver_curso`: la página del curso con secciones plegables, ✓ de completado, archivos y búsqueda.
+  - `mensajes` y `ver_conversacion`: lista de chats con no leídos y la conversación en burbujas.
+  - `anuncios` y `ver_discusion`: anuncios con filtro por curso y la discusión con respuestas anidadas.
+  - `notificaciones`: la campana de Moodle, con filtro "Solo sin leer".
+  - `mis_grupos`: tus grupos por curso con sus integrantes.
+  - `preparar_*`: vista previa de la acción (qué quedará, avisos, bloqueos). Sin botón de confirmar:
+    se confirma en el chat como siempre, y el código no llega al widget.
 - **Asistencia mínima configurable:** `MOODLE_ASISTENCIA_MINIMA` (y "Minimum attendance" en la
   configuración del `.mcpb`). Ahora es 70 % por defecto (antes 80 %).
 - El texto de siempre no cambia: los clientes sin widgets y el asistente lo siguen recibiendo. El widget

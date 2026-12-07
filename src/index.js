@@ -21,7 +21,7 @@ import { AVISO, registrarRestringido, restringidoActivo } from "./restringido.js
 import { claveToken, crearPersistencia } from "./credenciales.js";
 import { createHash } from "node:crypto";
 import { faltantes, funcionesDelSitio, noSoportadas, ocultarActivo } from "./compatibilidad.js";
-import { arbolNotas, enlaceNavegador, metaUi, registrarWidgets, sanear } from "./widgets.js";
+import { arbolNotas, enlaceNavegador, metaUi, registrarWidgets, sanear, vistaPrevia } from "./widgets.js";
 
 cargarEnv();
 
@@ -162,7 +162,8 @@ export function crearServidor() {
  * la respuesta para el asistente y para los clientes sin widgets; `datos` va como structuredContent.
  */
 function herramienta(nombre, descripcion, esquema, fn, opciones = {}) {
-  HERRAMIENTAS.push({ nombre, descripcion, esquema, ui: opciones.ui, manejar: async (args) => {
+  const ui = opciones.ui ?? (nombre.startsWith("preparar_") ? "previa" : undefined);
+  HERRAMIENTAS.push({ nombre, descripcion, esquema, ui, manejar: async (args) => {
     // Modo anónimo: los alias se cargan ANTES de ejecutar; si falla, no se devuelve nada (falla cerrado).
     if (anonimo.activo) {
       try {
@@ -174,7 +175,8 @@ function herramienta(nombre, descripcion, esquema, fn, opciones = {}) {
     let salida;
     try {
       const r = await fn(args ?? {});
-      if (typeof r === "string") salida = texto(r);
+      if (typeof r === "string" && ui === "previa") salida = { ...texto(r), structuredContent: vistaPrevia(r) };
+      else if (typeof r === "string") salida = texto(r);
       else if (r && typeof r.texto === "string") salida = { ...texto(r.texto), ...(r.datos ? { structuredContent: r.datos } : {}) };
       else salida = r;
     } catch (e) {
@@ -276,7 +278,8 @@ herramienta(
   "resumen_semanal",
   "Resumen de todo lo importante en una sola llamada: entregas próximas y vencidas, cuestionarios abiertos, anuncios recientes de profesores y notificaciones sin leer. Úsala para '¿qué tengo pendiente?' o '¿qué hay de nuevo?'.",
   { dias: z.number().int().min(1).max(60).default(7).describe("Días hacia adelante para entregas") },
-  async ({ dias = 7 }) => resumen(moodle(), { dias }),
+  async ({ dias = 7 }) => resumen(moodle(), { dias, conDatos: true }),
+  { ui: "inicio" },
 );
 
 herramienta(
@@ -289,8 +292,19 @@ herramienta(
   async ({ solo_no_leidas = false, limite = 20 }) => {
     const r = await moodle().notificaciones(solo_no_leidas ? 100 : limite);
     const lista = r.notifications.filter((n) => !solo_no_leidas || !n.read).slice(0, limite);
-    if (!lista.length) return "No hay notificaciones.";
-    return [
+    const datos = {
+      sinLeer: r.unreadcount,
+      lista: lista.map((n) => ({
+        asunto: n.subject,
+        fecha: n.timecreated,
+        leida: !!n.read,
+        url: n.contexturl || null,
+        extracto: n.smallmessage && n.smallmessage !== n.subject ? htmlATexto(n.smallmessage).replace(/\n/g, " ").slice(0, 300) : null,
+      })),
+      url: `${moodle().url}/message/output/popup/notifications.php`,
+    };
+    if (!lista.length) return { texto: "No hay notificaciones.", datos };
+    const texto = [
       `Sin leer: ${r.unreadcount}`,
       ...lista.map(
         (n) =>
@@ -299,7 +313,9 @@ herramienta(
           }`,
       ),
     ].join("\n");
+    return { texto, datos };
   },
+  { ui: "notificaciones" },
 );
 
 herramienta(
@@ -309,8 +325,21 @@ herramienta(
   async ({ limite = 10 }) => {
     const { userid } = await moodle().sitio();
     const convs = await moodle().conversaciones(limite);
-    if (!convs.length) return "No tienes conversaciones.";
-    return convs
+    const datos = {
+      url: `${moodle().url}/message/index.php`,
+      conversaciones: convs.map((c) => {
+        const ult = c.messages?.[0];
+        return {
+          id: c.id,
+          nombre: c.name || c.members.filter((m) => m.id !== userid).map((m) => m.fullname).join(", ") || "(sin nombre)",
+          sinLeer: c.unreadcount || 0,
+          ultimo: ult ? { texto: htmlATexto(ult.text).slice(0, 200), fecha: ult.timecreated, tuyo: ult.useridfrom === userid } : null,
+          url: `${moodle().url}/message/index.php?convid=${c.id}`,
+        };
+      }),
+    };
+    if (!convs.length) return { texto: "No tienes conversaciones.", datos };
+    const texto = convs
       .map((c) => {
         const otros = c.members.filter((m) => m.id !== userid).map((m) => m.fullname).join(", ");
         const ult = c.messages?.[0];
@@ -319,7 +348,9 @@ herramienta(
         }`;
       })
       .join("\n");
+    return { texto, datos };
   },
+  { ui: "mensajes" },
 );
 
 herramienta(
@@ -334,8 +365,22 @@ herramienta(
     const c = await resolverCurso(curso);
     const foros = (await moodle().foros(c ? [c.id] : undefined)).filter((f) => incluir_foros_generales || f.type === "news");
     const ds = await moodle().discusiones(foros, { desde: Math.floor(Date.now() / 1000) - dias * 86400 });
-    if (!ds.length) return `No hay anuncios en los últimos ${dias} días.`;
-    return ds
+    const datos = {
+      dias,
+      discusiones: ds.map((d) => ({
+        id: d.discussion,
+        titulo: d.name,
+        curso: d.curso,
+        foro: d.foro,
+        autor: d.userfullname ?? null,
+        fecha: d.created,
+        respuestas: d.numreplies || 0,
+        extracto: htmlATexto(d.message).replace(/\n+/g, " ").slice(0, 400),
+        url: `${moodle().url}/mod/forum/discuss.php?d=${d.discussion}`,
+      })),
+    };
+    if (!ds.length) return { texto: `No hay anuncios en los últimos ${dias} días.`, datos };
+    const texto = ds
       .map(
         (d) =>
           `- [discusión ${d.discussion}] ${d.name}\n  ${d.curso} · ${d.foro} · ${d.userfullname ?? "?"} · ${fecha(d.created)}${
@@ -343,7 +388,9 @@ herramienta(
           }\n  ${htmlATexto(d.message).replace(/\n+/g, " ").slice(0, 400)}`,
       )
       .join("\n");
+    return { texto, datos };
   },
+  { ui: "anuncios" },
 );
 
 herramienta(
@@ -352,13 +399,32 @@ herramienta(
   { discusion: z.number().int().describe("Id de la discusión (aparece en anuncios)") },
   async ({ discusion }) => {
     const r = await moodle().llamar("mod_forum_get_discussion_posts", { discussionid: discusion, sortby: "created", sortdirection: "ASC" });
-    return r.posts
+    const nivel = new Map();
+    const datos = {
+      titulo: r.posts[0]?.subject ?? "Discusión",
+      url: `${moodle().url}/mod/forum/discuss.php?d=${discusion}`,
+      posts: r.posts.map((p) => {
+        const n = p.parentid && nivel.has(p.parentid) ? Math.min(nivel.get(p.parentid) + 1, 4) : 0;
+        nivel.set(p.id, n);
+        return {
+          asunto: p.subject,
+          autor: p.author?.fullname ?? "?",
+          fecha: p.timecreated,
+          texto: htmlATexto(p.message).slice(0, 6000),
+          nivel: n,
+          adjuntos: (p.attachments ?? []).map((a) => ({ nombre: a.filename, url: enlaceNavegador(a.url ?? a.fileurl) })),
+        };
+      }),
+    };
+    const texto = r.posts
       .map((p) => {
         const adj = (p.attachments ?? []).map((a) => `  · ${a.filename} → ${a.url ?? a.fileurl}`).join("\n");
         return `## ${p.subject}\n${p.author?.fullname ?? "?"} · ${fecha(p.timecreated)}\n${htmlATexto(p.message)}${adj ? `\nAdjuntos:\n${adj}` : ""}`;
       })
       .join("\n\n");
+    return { texto, datos };
   },
+  { ui: "discusion" },
 );
 
 herramienta(
@@ -521,13 +587,25 @@ herramienta(
     const secciones = await moodle().contenidosCurso(c.id);
     const q = seccion ? normalizar(seccion) : null;
     const salida = [`# ${c.fullname}`];
+    const datos = { curso: c.fullname, url: `${moodle().url}/course/view.php?id=${c.id}`, secciones: [] };
     for (const s of secciones) {
       if (q && !normalizar(s.name).includes(q)) continue;
       if (!s.modules.length && !s.summary) continue;
       salida.push("", `## ${s.name}`);
       if (s.summary) salida.push(htmlATexto(s.summary));
+      const sec = { nombre: s.name, resumen: s.summary ? htmlATexto(s.summary).slice(0, 600) : null, actividades: [] };
+      datos.secciones.push(sec);
       for (const m of s.modules) {
         if (m.uservisible === false) continue;
+        const estado = m.completiondata?.state;
+        sec.actividades.push({
+          tipo: m.modname,
+          nombre: m.name,
+          url: m.url ?? null,
+          descripcion: m.description ? htmlATexto(m.description).slice(0, 300) : null,
+          completada: estado == null ? null : estado === 1 || estado === 2,
+          archivos: (m.contents ?? []).filter((f) => f.type === "file").slice(0, 20).map((f) => ({ nombre: f.filename, url: enlaceNavegador(f.fileurl) })),
+        });
         salida.push(`- [${m.modname} · id ${m.id}] ${m.name}${m.url ? ` → ${m.url}` : ""}`);
         if (m.description) salida.push(`  ${htmlATexto(m.description).replace(/\n/g, "\n  ")}`);
         for (const f of m.contents ?? []) {
@@ -537,8 +615,9 @@ herramienta(
       }
     }
     const txt = salida.join("\n");
-    return txt.length > MAX_TEXTO ? `${txt.slice(0, MAX_TEXTO)}\n\n[Recortado. Filtra por sección para ver el resto.]` : txt;
+    return { texto: txt.length > MAX_TEXTO ? `${txt.slice(0, MAX_TEXTO)}\n\n[Recortado. Filtra por sección para ver el resto.]` : txt, datos };
   },
+  { ui: "curso" },
 );
 
 herramienta(
@@ -669,10 +748,13 @@ herramienta(
     const { userid } = await m.sitio();
     const c = await resolverCurso(curso);
     const cursos = c ? [c] : await m.cursos();
+    const datos = { cursos: [] };
     const bloques = await Promise.all(
       cursos.map(async (cu) => {
         const [mios, todos] = await Promise.all([m.misGrupos(cu.id), m.gruposDelCurso(cu.id)]);
         if (!mios.length && !todos.length) return c ? `# ${cu.fullname}\nEste curso no usa grupos.` : null;
+        const dc = { curso: cu.fullname, grupos: [], otros: [] };
+        datos.cursos.push(dc);
         const partes = [`# ${cu.fullname}`];
         if (!mios.length) partes.push("No perteneces a ningún grupo en este curso.");
         for (const g of mios) {
@@ -682,16 +764,26 @@ herramienta(
             .map((u) => (u.id === userid ? `${u.fullname} (tú)` : u.fullname))
             .sort((x, y) => anonimo.aplicar(x).localeCompare(anonimo.aplicar(y)));
           const titulo = /^grupo\b/i.test(g.name) ? g.name : `Grupo ${g.name}`;
+          dc.grupos.push({
+            nombre: titulo,
+            integrantes: miembros
+              .filter((u) => !esProfesor(u))
+              .map((u) => ({ nombre: u.fullname, tu: u.id === userid }))
+              .sort((x, y) => anonimo.aplicar(x.nombre).localeCompare(anonimo.aplicar(y.nombre))),
+          });
           partes.push(`## ${titulo} (${nombres.length} integrantes)`, ...nombres.map((n) => `- ${n}`));
         }
         const otros = todos.filter((g) => !mios.some((x) => x.id === g.id));
+        dc.otros = otros.map((g) => g.name);
         if (otros.length) partes.push(`Otros grupos del curso: ${otros.map((g) => g.name).join(", ")} (Moodle no muestra sus integrantes a estudiantes).`);
         return partes.join("\n");
       }),
     );
     const txt = bloques.filter(Boolean).join("\n\n");
-    return txt || "No perteneces a ningún grupo en tus cursos.";
+    datos.cursos.sort((a, b) => cursos.findIndex((x) => x.fullname === a.curso) - cursos.findIndex((x) => x.fullname === b.curso));
+    return { texto: txt || "No perteneces a ningún grupo en tus cursos.", datos };
   },
+  { ui: "grupos" },
 );
 
 /** Qué funciones de Moodle necesita cada parte del MCP. */

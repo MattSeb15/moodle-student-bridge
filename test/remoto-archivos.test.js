@@ -186,6 +186,9 @@ test("widgets: vencimientos y notas traen widget, datos para él y el texto de s
     assert.equal(uri("quien_soy"), undefined, "las demás herramientas siguen sin widget");
     assert.equal(uri("listar_cursos"), "ui://moodle-student-bridge/cursos.html");
     assert.equal(uri("asistencia"), "ui://moodle-student-bridge/asistencia.html");
+    for (const [h, w] of [["resumen_semanal", "inicio"], ["trabajos_atrasados", "atrasados"], ["ver_curso", "curso"], ["anuncios", "anuncios"], ["ver_discusion", "discusion"], ["mis_grupos", "grupos"]])
+      assert.equal(uri(h), `ui://moodle-student-bridge/${w}.html`, h);
+    for (const t of tools.filter((t) => t.name.startsWith("preparar_"))) assert.equal(uri(t.name), "ui://moodle-student-bridge/previa.html", t.name);
 
     const { resources } = await c.listResources();
     for (const u of [uri("proximos_vencimientos"), uri("resumen_notas")]) {

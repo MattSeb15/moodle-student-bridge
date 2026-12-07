@@ -12,7 +12,7 @@ import { RESOURCE_MIME_TYPE, RESOURCE_URI_META_KEY, registerAppResource } from "
 import { htmlATexto } from "./moodle.js";
 
 export const UI = Object.fromEntries(
-  ["vencimientos", "notas", "cursos", "calendario", "participantes", "calificaciones", "tarea", "asistencia"].map((c) => [c, `ui://moodle-student-bridge/${c}.html`]),
+  ["vencimientos", "notas", "cursos", "calendario", "participantes", "calificaciones", "tarea", "asistencia", "inicio", "atrasados", "curso", "mensajes", "conversacion", "anuncios", "discusion", "notificaciones", "grupos", "previa"].map((c) => [c, `ui://moodle-student-bridge/${c}.html`]),
 );
 
 /** `_meta` de una herramienta con widget (clave nueva y la antigua, para clientes que aún la usan). */
@@ -85,6 +85,44 @@ export function arbolNotas(items, urlMoodle) {
   }
   const sinInternos = (n) => (n.tipo === "categoria" ? { tipo: n.tipo, nombre: n.nombre, total: n.total, hijos: n.hijos.map(sinInternos) } : n);
   return { total, arbol: raiz.hijos.map(sinInternos) };
+}
+
+/**
+ * Vista previa de una acción preparar_*: convierte el resumen de texto en bloques para el widget.
+ * No incluye el código de confirmación: la confirmación sigue pasando por el chat.
+ */
+export function vistaPrevia(texto) {
+  const lineas = String(texto).split("\n");
+  const d = { titulo: null, filas: [], bloques: [], notas: [], listo: /Código de confirmación:/.test(texto) };
+  let bloque = null;
+  let campo = null;
+  for (const l of lineas) {
+    if (/^Código de confirmación:|^NO se ha hecho ningún cambio|^No se generó código/.test(l)) { bloque = null; campo = null; continue; }
+    if (!d.titulo && /^# /.test(l)) { d.titulo = l.slice(2).trim(); continue; }
+    if (!d.titulo && /^⛔/.test(l)) { d.titulo = "No se puede hacer"; d.bloques.push({ tipo: "bloqueo", titulo: null, items: [l.replace(/^⛔\s*/, "")] }); continue; }
+    const cab = l.match(/^\s*(⚠|⛔)?\s*([^:]{2,40}):\s*$/);
+    if (cab && (cab[1] || /Quedará así/.test(cab[2]))) {
+      bloque = { tipo: cab[1] === "⛔" ? "bloqueo" : cab[1] === "⚠" ? "aviso" : "lista", titulo: cab[2].trim(), items: [] };
+      d.bloques.push(bloque);
+      campo = null;
+      continue;
+    }
+    if (bloque && /^- /.test(l)) { bloque.items.push(l.slice(2).replace(/^(⚠|⛔)\s*/, "")); continue; }
+    const kv = l.match(/^([A-ZÁÉÍÓÚÑ][^:]{1,30}):\s?(.*)$/);
+    if (kv && !/^https?$/i.test(kv[1])) {
+      bloque = null;
+      campo = [kv[1], kv[2]];
+      d.filas.push(campo);
+      continue;
+    }
+    if (!l.trim()) { if (campo && campo[1]) campo[1] += "\n"; continue; }
+    const nota = l.replace(/^\s*⚠\s*/, "");
+    if (campo && !/^\s*⚠/.test(l)) campo[1] += (campo[1] ? "\n" : "") + l;
+    else if (/^\s*⚠/.test(l)) d.notas.push(nota);
+    else d.notas.push(l);
+  }
+  for (const f of d.filas) f[1] = f[1].trim();
+  return d;
 }
 
 // ------------------------------------------------------------------ HTML
@@ -182,7 +220,8 @@ function duracion(seg) {
   const s = Math.abs(seg);
   if (s < 3600) return Math.max(1, Math.round(s / 60)) + " min";
   if (s < DIA) return Math.round(s / 3600) + " h";
-  const d = Math.floor(s / DIA), h = Math.round((s % DIA) / 3600);
+  let d = Math.floor(s / DIA), h = Math.round((s % DIA) / 3600);
+  if (h === 24) { d++; h = 0; }
   return d + (d === 1 ? " día" : " días") + (d < 3 && h ? " " + h + " h" : "");
 }
 const cuando = (ts) => (ts < ahora() ? "venció hace " + duracion(ahora() - ts) : "faltan " + duracion(ts - ahora()));
@@ -592,6 +631,231 @@ function pintar() {
 window.addEventListener("resize", () => datos && pintar());
 `;
 
+/** Panel de inicio: el resumen de la semana en una sola vista. */
+const INICIO = `
+const ICONO = { Tarea: "📝", Cuestionario: "❓", Foro: "💬", Asistencia: "🏫" };
+function contador(n, texto, clase) {
+  return '<div class="panel"><div style="font-size:20px;font-weight:700' + (clase && n ? ";color:var(--" + clase + "-fuerte)" : "") + '">' + n + '</div><div class="sub">' + texto + "</div></div>";
+}
+function evento(e) {
+  const d = e.vence - ahora();
+  const clase = d < 0 || d < 2 * DIA ? "peligro" : d < 5 * DIA ? "aviso" : "";
+  return "<tr><td>" + '<div class="fila"><span aria-hidden="true">' + (ICONO[e.tipo] ?? "📌") + "</span><div>" + enlace(e.url, e.nombre) +
+    '<div class="sub">' + esc(e.curso) + " · " + esc(fechaDia(e.vence)) + " " + esc(hora(e.vence)) + "</div></div></div></td>" +
+    '<td class="num"><span class="pastilla ' + clase + '">' + esc(cuando(e.vence)) + "</span>" +
+    '<div style="margin-top:4px">' + (e.entregar ? boton(e.entregar, "📤 Entregar", true) : e.accion ? boton(e.url, esc(e.accion)) : "") + "</div></td></tr>";
+}
+function pintar() {
+  const n = datos.notificaciones;
+  let html = '<div class="cabecera"><div><h1>Tu semana en Moodle</h1><div class="sub">' + esc(fechaDia(datos.fecha)) + "</div></div></div>" +
+    '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px">' +
+    contador(datos.porEntregar.length, "por entregar (" + esc(datos.dias) + " días)", "aviso") +
+    contador(datos.vencidas.length, "vencidas sin entregar", "peligro") +
+    contador(datos.anuncios.length, "anuncios nuevos", "") +
+    contador(n ? n.sinLeer : "—", "notificaciones sin leer", "") + "</div>";
+  for (const [k, txt] of Object.entries(datos.errores ?? {})) html += '<p class="pastilla peligro">No se pudo leer ' + esc(k) + ": " + esc(txt) + "</p>";
+  if (datos.vencidas.length) html += "<h2>⚠ Vencidas</h2><table>" + datos.vencidas.map(evento).join("") + "</table>";
+  html += "<h2>Por entregar</h2>" + (datos.porEntregar.length ? "<table>" + datos.porEntregar.map(evento).join("") + "</table>" : '<div class="panel vacio">Nada pendiente esta semana. 🎉</div>');
+  if (datos.anuncios.length) {
+    html += "<h2>📢 Anuncios</h2><table>" + datos.anuncios.map((a) => "<tr><td>" + enlace(a.url, a.titulo) + '<div class="sub">' + esc(a.curso) + " · " + esc(hace(a.fecha)) + "</div></td></tr>").join("") + "</table>";
+  }
+  if (n?.lista?.length) {
+    html += "<h2>🔔 Sin leer</h2><table>" + n.lista.map((x) => "<tr><td>" + enlace(x.url, x.asunto) + '</td><td class="num sub">' + esc(hace(x.fecha)) + "</td></tr>").join("") + "</table>";
+  }
+  raiz.innerHTML = html;
+}
+`;
+
+/** Trabajos atrasados: qué se puede recuperar todavía y qué ya no. */
+const ATRASADOS = `
+function fila(t, derecha, extra) {
+  return "<tr><td>" + enlace(t.url, t.nombre) + '<div class="sub">' + esc(t.curso) + (t.vencio ? " · venció hace " + esc(duracion(ahora() - t.vencio)) : "") + (extra ? " · " + extra : "") +
+    '</div></td><td class="num">' + derecha + "</td></tr>";
+}
+function bloque(titulo, sub, filas) {
+  return filas.length ? "<h2>" + titulo + ' <span class="sub">' + sub + "</span></h2><table>" + filas.join("") + "</table>" : "";
+}
+function pintar() {
+  const d = datos;
+  const total = d.recuperables.length + d.borradores.length + d.perdidas.length + d.cuestionarios.length;
+  let html = '<div class="cabecera"><div><h1>Trabajos atrasados</h1><div class="sub">Últimos ' + esc(d.dias) + " días" +
+    (d.revisadas ? " · revisé " + d.revisadas.tareas + " tareas y " + d.revisadas.cuestionarios + " cuestionarios" : "") + "</div></div></div>";
+  if (!total) { raiz.innerHTML = html + '<div class="panel vacio">No tienes trabajos atrasados. 🎉</div>'; return; }
+  html += bloque("✅ Aún puedes entregar", "Moodle todavía acepta la entrega (llegará con retraso).",
+    d.recuperables.map((t) => fila(t, boton(t.entregar, "📤 Entregar", true), t.corte ? '<span class="pastilla aviso">cierre definitivo ' + esc(cuando(t.corte).replace("faltan", "en")) + "</span>" : "")));
+  html += bloque("📝 Borradores sin enviar", "Los subiste pero no los enviaste para calificar.",
+    d.borradores.map((t) => fila(t, t.bloqueada ? '<span class="pastilla peligro">cerrada</span>' : boton(t.entregar, "Enviar en Moodle", true))));
+  html += bloque("⛔ Ya no se pueden entregar", "Habla con tu profesor si necesitas una prórroga.",
+    d.perdidas.map((t) => fila(t, '<span class="pastilla peligro">cerrada</span>', esc(t.motivo))));
+  html += bloque("❓ Cuestionarios sin intento", "Ya cerraron.",
+    d.cuestionarios.map((q) => "<tr><td>" + esc(q.nombre) + '<div class="sub">' + esc(q.curso) + '</div></td><td class="num sub">cerró hace ' + esc(duracion(ahora() - q.cerro)) + "</td></tr>"));
+  raiz.innerHTML = html;
+}
+`;
+
+/** Página del curso: secciones plegables con sus actividades, como la portada del curso en Moodle. */
+const CURSO = `
+const ICONO = { assign: "📝", quiz: "❓", forum: "💬", resource: "📄", folder: "📁", url: "🔗", page: "📃", label: "🏷", attendance: "🏫",
+  book: "📚", lesson: "📖", choice: "☑", feedback: "📋", workshop: "🛠", glossary: "🔤", wiki: "🌐", h5pactivity: "🎮", scorm: "📦", lti: "🧩", data: "🗂", chat: "💭", bigbluebuttonbn: "🎥", zoom: "🎥" };
+const abiertas = new Set([0]);
+let busqueda = "";
+function accion(a, v) { if (a === "plegar") { const i = +v; abiertas.has(i) ? abiertas.delete(i) : abiertas.add(i); pintarLista(); } }
+function alEscribir(el) { if (el.id === "buscar") { busqueda = el.value.toLowerCase(); pintarLista(); } }
+function pintar() {
+  const acts = datos.secciones.flatMap((s) => s.actividades);
+  const conEstado = acts.filter((a) => a.completada != null);
+  const hechas = conEstado.filter((a) => a.completada).length;
+  raiz.innerHTML = '<div class="cabecera"><div><h1>' + enlace(datos.url, datos.curso) + '</h1><div class="sub">' + datos.secciones.length + " secciones · " + acts.length + " actividades" +
+    (conEstado.length ? " · " + hechas + " de " + conEstado.length + " completadas" : "") + '</div></div><input type="search" id="buscar" placeholder="Buscar en el curso" aria-label="Buscar en el curso"></div><div id="lista"></div>';
+  pintarLista();
+}
+function actividad(a) {
+  const marca = a.completada == null ? "" : a.completada ? '<span class="pastilla exito" title="Completada">✓ Hecho</span>' : '<span class="pastilla">Pendiente</span>';
+  const archivos = a.archivos?.length > 1 ? '<details><summary>' + a.archivos.length + " archivos</summary>" + a.archivos.map((f) => "<div>" + enlace(f.url, "📎 " + f.nombre) + "</div>").join("") + "</details>"
+    : a.archivos?.length === 1 && a.tipo !== "resource" ? "<div>" + enlace(a.archivos[0].url, "📎 " + a.archivos[0].nombre) + "</div>" : "";
+  return '<tr><td style="width:28px;text-align:center" aria-hidden="true">' + (ICONO[a.tipo] ?? "📌") + "</td><td>" + enlace(a.url, a.nombre) +
+    (a.descripcion ? '<div class="sub" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">' + esc(a.descripcion) + "</div>" : "") + archivos +
+    '</td><td class="num">' + marca + "</td></tr>";
+}
+function pintarLista() {
+  const q = busqueda;
+  let html = "";
+  datos.secciones.forEach((s, i) => {
+    const acts = q ? s.actividades.filter((a) => (a.nombre + " " + (a.descripcion ?? "") + " " + (a.archivos ?? []).map((f) => f.nombre).join(" ")).toLowerCase().includes(q)) : s.actividades;
+    if (q && !acts.length) return;
+    const abierta = q || abiertas.has(i);
+    const hechas = s.actividades.filter((a) => a.completada).length, con = s.actividades.filter((a) => a.completada != null).length;
+    html += '<div style="border:1px solid var(--borde);border-radius:var(--radio);margin-bottom:6px">' +
+      '<button data-accion="plegar" data-valor="' + i + '" aria-expanded="' + !!abierta + '" style="width:100%;border:0;border-radius:var(--radio);display:flex;justify-content:space-between;gap:8px;background:var(--panel);padding:6px 10px;font-weight:600">' +
+      "<span>" + (abierta ? "▾ " : "▸ ") + esc(s.nombre || "Sección " + i) + '</span><span class="sub">' + (con ? hechas + "/" + con + " · " : "") + s.actividades.length + " act.</span></button>" +
+      (abierta ? (s.resumen ? '<div class="sub texto" style="padding:6px 10px 0">' + esc(s.resumen) + "</div>" : "") + (acts.length ? "<table>" + acts.map(actividad).join("") + "</table>" : '<div class="vacio">Sin actividades.</div>') : "") +
+      "</div>";
+  });
+  document.getElementById("lista").innerHTML = html || '<div class="panel vacio">No hay coincidencias.</div>';
+}
+`;
+
+/** Mensajes: lista de conversaciones con no leídos. */
+const MENSAJES = `
+function pintar() {
+  const cs = datos.conversaciones;
+  const sinLeer = cs.reduce((s, c) => s + c.sinLeer, 0);
+  let html = '<div class="cabecera"><div><h1>Mensajes</h1><div class="sub">' + cs.length + " conversaciones" + (sinLeer ? " · " + sinLeer + " sin leer" : "") +
+    "</div></div>" + boton(datos.url, "Abrir en Moodle") + "</div>";
+  if (!cs.length) { raiz.innerHTML = html + '<div class="panel vacio">No tienes conversaciones.</div>'; return; }
+  html += "<table>" + cs.map((c) => '<tr><td style="width:32px">' + avatar(c.nombre) + "</td><td>" +
+    '<div style="' + (c.sinLeer ? "font-weight:700" : "") + '">' + enlace(c.url, c.nombre) + "</div>" +
+    (c.ultimo ? '<div class="sub" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60vw">' + (c.ultimo.tuyo ? "Tú: " : "") + esc(c.ultimo.texto) + "</div>" : "") +
+    '</td><td class="num"><div class="sub">' + (c.ultimo ? esc(hace(c.ultimo.fecha)) : "") + "</div>" +
+    (c.sinLeer ? '<span class="pastilla peligro">' + c.sinLeer + "</span>" : "") + "</td></tr>").join("") + "</table>";
+  raiz.innerHTML = html;
+}
+`;
+
+/** Conversación: burbujas de chat. */
+const CONVERSACION = `
+function pintar() {
+  let html = '<div class="cabecera"><div><h1>' + esc(datos.titulo) + '</h1><div class="sub">' + datos.mensajes.length + " mensajes</div></div>" + boton(datos.url, "Responder en Moodle") + "</div>";
+  if (!datos.mensajes.length) { raiz.innerHTML = html + '<div class="panel vacio">Sin mensajes.</div>'; return; }
+  let dia = "";
+  for (const m of datos.mensajes) {
+    const d = fechaDia(m.fecha);
+    if (d !== dia) { html += '<div class="sub" style="text-align:center;margin:8px 0 4px">' + esc(d) + "</div>"; dia = d; }
+    html += '<div style="display:flex;gap:6px;margin:4px 0;' + (m.tuyo ? "flex-direction:row-reverse" : "") + '">' + (m.tuyo ? "" : avatar(m.autor)) +
+      '<div style="max-width:80%;padding:6px 10px;border-radius:12px;' + (m.tuyo ? "background:var(--primario);color:var(--primario-texto);border-bottom-right-radius:4px" : "background:var(--panel);border-bottom-left-radius:4px") + '">' +
+      (m.tuyo ? "" : '<div style="font-size:11.5px;font-weight:600">' + esc(m.autor) + "</div>") +
+      '<div class="texto">' + esc(m.texto) + '</div><div style="font-size:10.5px;opacity:.75;text-align:right">' + esc(hora(m.fecha)) + "</div></div></div>";
+  }
+  raiz.innerHTML = html;
+}
+`;
+
+/** Anuncios: discusiones recientes de los foros de avisos. */
+const ANUNCIOS = `
+let curso = "";
+function accion(a, v) { if (a === "curso") { curso = v; pintar(); } }
+function pintar() {
+  const ds = datos.discusiones;
+  const cursos = [...new Set(ds.map((d) => d.curso))];
+  const lista = curso ? ds.filter((d) => d.curso === curso) : ds;
+  const chip = (v, txt) => '<button data-accion="curso" data-valor="' + esc(v) + '" aria-pressed="' + (curso === v) + '">' + esc(txt) + "</button>";
+  let html = '<div class="cabecera"><div><h1>📢 Anuncios</h1><div class="sub">' + ds.length + " en los últimos " + esc(datos.dias) + " días</div></div></div>";
+  if (cursos.length > 1) html += '<div class="chips" style="margin-bottom:6px">' + chip("", "Todos") + cursos.map((c) => chip(c, c)).join("") + "</div>";
+  if (!lista.length) { raiz.innerHTML = html + '<div class="panel vacio">No hay anuncios recientes.</div>'; return; }
+  html += lista.map((d) => '<div style="border-bottom:1px solid var(--borde);padding:6px 0"><div class="fila" style="justify-content:space-between;align-items:flex-start"><div>' +
+    '<div style="font-weight:600">' + enlace(d.url, d.titulo) + '</div><div class="sub">' + esc(d.curso) + (d.autor ? " · " + esc(d.autor) : "") + " · " + esc(hace(d.fecha)) + "</div></div>" +
+    (d.respuestas ? '<span class="pastilla">💬 ' + d.respuestas + "</span>" : "") + "</div>" +
+    (d.extracto ? '<div style="margin-top:3px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden">' + esc(d.extracto) + "</div>" : "") + "</div>").join("");
+  raiz.innerHTML = html;
+}
+`;
+
+/** Discusión de foro: mensajes anidados como en Moodle. */
+const DISCUSION = `
+function pintar() {
+  let html = '<div class="cabecera"><div><h1>' + esc(datos.titulo) + '</h1><div class="sub">' + datos.posts.length + " mensajes</div></div>" + boton(datos.url, "Responder en Moodle") + "</div>";
+  html += datos.posts.map((p, i) => '<div style="margin:6px 0 6px ' + p.nivel * 16 + "px;border:1px solid var(--borde);border-radius:var(--radio);padding:8px 10px;" + (i === 0 ? "border-left:3px solid var(--primario)" : "") + '">' +
+    '<div class="fila">' + avatar(p.autor) + '<div><div style="font-weight:600">' + esc(p.asunto) + '</div><div class="sub">' + esc(p.autor) + " · " + esc(fechaLarga(p.fecha)) + "</div></div></div>" +
+    '<div class="texto" style="margin-top:6px">' + esc(p.texto) + "</div>" +
+    (p.adjuntos?.length ? '<div style="margin-top:4px">' + p.adjuntos.map((a) => enlace(a.url, "📎 " + a.nombre)).join(" · ") + "</div>" : "") + "</div>").join("");
+  raiz.innerHTML = html;
+}
+`;
+
+/** Notificaciones: la campana de Moodle. */
+const NOTIFICACIONES = `
+let soloSinLeer = false;
+function accion(a) { if (a === "sinleer") { soloSinLeer = !soloSinLeer; pintar(); } }
+function pintar() {
+  const lista = soloSinLeer ? datos.lista.filter((n) => !n.leida) : datos.lista;
+  let html = '<div class="cabecera"><div><h1>🔔 Notificaciones</h1><div class="sub">' + (datos.sinLeer ? datos.sinLeer + " sin leer" : "Todo leído") + '</div></div><div class="chips">' +
+    '<button data-accion="sinleer" aria-pressed="' + soloSinLeer + '">Solo sin leer</button>' + boton(datos.url, "Ver todas") + "</div></div>";
+  if (!lista.length) { raiz.innerHTML = html + '<div class="panel vacio">No hay notificaciones.</div>'; return; }
+  html += "<table>" + lista.map((n) => '<tr><td style="width:14px">' + (n.leida ? "" : '<span aria-label="sin leer" style="display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--enlace)"></span>') +
+    '</td><td><div style="' + (n.leida ? "" : "font-weight:600") + '">' + enlace(n.url, n.asunto) + "</div>" +
+    (n.extracto ? '<div class="sub" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">' + esc(n.extracto) + "</div>" : "") +
+    '</td><td class="num sub">' + esc(hace(n.fecha)) + "</td></tr>").join("") + "</table>";
+  raiz.innerHTML = html;
+}
+`;
+
+/** Mis grupos: tarjetas por curso con los integrantes. */
+const GRUPOS = `
+function pintar() {
+  const cs = datos.cursos;
+  let html = '<div class="cabecera"><div><h1>Mis grupos</h1><div class="sub">' + cs.reduce((s, c) => s + c.grupos.length, 0) + " grupos en " + cs.length + " cursos</div></div></div>";
+  if (!cs.length) { raiz.innerHTML = html + '<div class="panel vacio">No perteneces a ningún grupo en tus cursos.</div>'; return; }
+  for (const c of cs) {
+    html += "<h2>" + esc(c.curso) + '</h2><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px">';
+    html += c.grupos.map((g) => '<div class="panel"><div style="font-weight:600;margin-bottom:4px">' + esc(g.nombre) + ' <span class="sub">· ' + g.integrantes.length + "</span></div>" +
+      g.integrantes.map((u) => '<div class="fila" style="margin:2px 0">' + avatar(u.nombre) + "<span" + (u.tu ? ' style="font-weight:700"' : "") + ">" + esc(u.nombre) + (u.tu ? " (tú)" : "") + "</span></div>").join("") + "</div>").join("");
+    html += "</div>" + (c.otros?.length ? '<div class="sub" style="margin-top:4px">También: ' + c.otros.map(esc).join(", ") + "</div>" : "");
+  }
+  raiz.innerHTML = html;
+}
+`;
+
+/** Vista previa de una acción preparar_*: solo muestra; la confirmación es siempre en el chat. */
+const PREVIA = `
+const CLASE = { bloqueo: "peligro", aviso: "aviso", lista: "" };
+function pintar() {
+  const d = datos;
+  let html = '<div class="cabecera"><div><div class="etiqueta">Vista previa · aún no se ha hecho nada</div><h1>' + esc(d.titulo ?? "Acción preparada") + "</h1></div></div>";
+  if (d.filas.length) html += "<table>" + d.filas.map(([k, v]) => '<tr><th style="width:30%;border-bottom:1px solid var(--borde);font-weight:600;vertical-align:top">' + esc(k) + '</th><td class="texto">' + esc(v) + "</td></tr>").join("") + "</table>";
+  for (const b of d.bloques) {
+    const c = CLASE[b.tipo];
+    html += '<div class="panel" style="margin-top:8px;' + (c ? "background:var(--" + c + ");color:var(--" + c + "-fuerte)" : "") + '">' +
+      (b.titulo ? '<div style="font-weight:700">' + (b.tipo === "bloqueo" ? "⛔ " : b.tipo === "aviso" ? "⚠ " : "") + esc(b.titulo) + "</div>" : "") +
+      (b.items.length ? '<ul style="margin:4px 0 0;padding-left:18px">' + b.items.map((i) => "<li>" + esc(i) + "</li>").join("") + "</ul>" : "") + "</div>";
+  }
+  if (d.notas.length) html += '<div class="panel texto" style="margin-top:8px;background:var(--aviso);color:var(--aviso-fuerte)">⚠ ' + d.notas.map(esc).join("\\n") + "</div>";
+  html += '<div class="panel" style="margin-top:8px;' + (d.listo ? "background:var(--info)" : "") + '">' + (d.listo
+    ? "✋ Para hacerlo, <b>dile en el chat que confirmas</b>. Nada cambia en Moodle hasta entonces."
+    : "No se puede confirmar esta acción.") + "</div>";
+  raiz.innerHTML = html;
+}
+`;
+
 function pagina(titulo, codigo) {
   return `<!doctype html>
 <html lang="es">
@@ -621,6 +885,16 @@ const PAGINAS = {
   calificaciones: ["Calificaciones", CALIFICACIONES],
   tarea: ["Tarea", TAREA],
   asistencia: ["Asistencia", ASISTENCIA],
+  inicio: ["Tu semana", INICIO],
+  atrasados: ["Trabajos atrasados", ATRASADOS],
+  curso: ["Curso", CURSO],
+  mensajes: ["Mensajes", MENSAJES],
+  conversacion: ["Conversación", CONVERSACION],
+  anuncios: ["Anuncios", ANUNCIOS],
+  discusion: ["Discusión", DISCUSION],
+  notificaciones: ["Notificaciones", NOTIFICACIONES],
+  grupos: ["Mis grupos", GRUPOS],
+  previa: ["Vista previa", PREVIA],
 };
 
 const cache = new Map();
