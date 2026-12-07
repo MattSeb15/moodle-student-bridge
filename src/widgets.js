@@ -575,19 +575,20 @@ function faltas(a) {
   if (a.faltasPermitidas <= 0) return "no puedes faltar";
   return "puedes faltar " + a.faltasPermitidas + " de " + a.restantes;
 }
+const chip = (txt, clase) => '<div style="margin-top:4px;min-height:17px">' + (txt ? '<span class="pastilla ' + (clase ?? "") + '">' + esc(txt) + "</span>" : "") + "</div>";
 function celda(a) {
   if (!a) return '<td class="sub">—</td>';
   if (a.porcentaje == null) return '<td><div class="sub">' + enlace(a.url, a.mensaje ?? "Sin sesiones") + "</div></td>";
   const f = faltas(a);
   return '<td title="' + esc(a.nombre + ": " + a.registradas + " de " + a.total + " sesiones registradas · máximo posible " + pct(a.maximo)) + '">' +
-    '<div class="fila" style="justify-content:space-between;flex-wrap:wrap;gap:2px 6px"><button class="enlace" style="color:var(--texto);font-weight:700;white-space:nowrap" data-url="' + esc(a.url) + '">' + pct(a.porcentaje) + "</button>" +
-    (f ? '<span class="pastilla ' + (ESTADO[a.estado] ?? "") + '">' + esc(f) + "</span>" : "") + "</div>" + barra(a.porcentaje, a.maximo, a.estado) + "</td>";
+    '<button class="enlace" style="color:var(--texto);font-weight:700;white-space:nowrap" data-url="' + esc(a.url) + '">' + pct(a.porcentaje) + "</button>" +
+    barra(a.porcentaje, a.maximo, a.estado) + chip(f, ESTADO[a.estado]) + "</td>";
 }
 function celdaTotal(t) {
   if (!t) return '<td class="sub">—</td>';
   const [clase, txt] = TOTAL[t.estado] ?? ["", ""];
-  return '<td style="background:var(--panel)"><div class="fila" style="justify-content:space-between"><strong style="font-size:15px;white-space:nowrap">' + pct(t.porcentaje) + "</strong>" +
-    (txt ? '<span class="pastilla ' + clase + '">' + txt + "</span>" : "") + "</div>" + barra(t.porcentaje, t.maximo, t.estado) + "</td>";
+  return '<td style="background:var(--panel)"><strong style="font-size:15px;white-space:nowrap">' + pct(t.porcentaje) + "</strong>" +
+    barra(t.porcentaje, t.maximo, t.estado) + chip(txt, clase) + "</td>";
 }
 function encabezados(n) {
   const cols = [];
