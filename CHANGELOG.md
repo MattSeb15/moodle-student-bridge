@@ -3,7 +3,7 @@
 ## 1.11.0 — 2026-12-06
 
 - **Widgets (MCP Apps):** en los clientes que los muestran (Claude, ChatGPT, VS Code y otros), estas
-  herramientas abren una vista interactiva con aspecto de Moodle, más fácil de leer (18 widgets):
+  herramientas abren una vista interactiva con aspecto de Moodle, más fácil de leer (19 widgets):
   - `proximos_vencimientos`: línea de tiempo por día, con la urgencia en color y el botón
     **📤 Entregar en Moodle** en las tareas pendientes (los cuestionarios solo muestran la fecha).
   - `calendario`: vista del mes con filtros por tipo; en pantallas angostas, agenda por días.
@@ -24,6 +24,7 @@
   - `anuncios` y `ver_discusion`: anuncios con filtro por curso y la discusión con respuestas anidadas.
   - `notificaciones`: la campana de Moodle, con filtro "Solo sin leer".
   - `mis_grupos`: tus grupos por curso con sus integrantes.
+  - `archivos_privados`: tus archivos privados por carpeta, con búsqueda y orden.
   - `preparar_*`: vista previa de la acción (qué quedará, avisos, bloqueos). Sin botón de confirmar:
     se confirma en el chat como siempre, y el código no llega al widget.
 - **Asistencia mínima configurable:** `MOODLE_ASISTENCIA_MINIMA` (y "Minimum attendance" en la

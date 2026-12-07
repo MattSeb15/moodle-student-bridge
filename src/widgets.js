@@ -12,7 +12,7 @@ import { RESOURCE_MIME_TYPE, RESOURCE_URI_META_KEY, registerAppResource } from "
 import { htmlATexto } from "./moodle.js";
 
 export const UI = Object.fromEntries(
-  ["vencimientos", "notas", "cursos", "calendario", "participantes", "calificaciones", "tarea", "asistencia", "inicio", "atrasados", "curso", "mensajes", "conversacion", "anuncios", "discusion", "notificaciones", "grupos", "previa"].map((c) => [c, `ui://moodle-student-bridge/${c}.html`]),
+  ["vencimientos", "notas", "cursos", "calendario", "participantes", "calificaciones", "tarea", "asistencia", "inicio", "atrasados", "curso", "mensajes", "conversacion", "anuncios", "discusion", "notificaciones", "grupos", "previa", "archivos"].map((c) => [c, `ui://moodle-student-bridge/${c}.html`]),
 );
 
 /** `_meta` de una herramienta con widget (clave nueva y la antigua, para clientes que aún la usan). */
@@ -856,6 +856,43 @@ function pintar() {
 }
 `;
 
+/** Mis archivos privados: por carpeta, con búsqueda y orden. */
+const ARCHIVOS = `
+const ICONO = { pdf: "📕", doc: "📘", docx: "📘", odt: "📘", xls: "📗", xlsx: "📗", ods: "📗", csv: "📗", ppt: "📙", pptx: "📙", odp: "📙",
+  png: "🖼", jpg: "🖼", jpeg: "🖼", gif: "🖼", webp: "🖼", zip: "🗜", rar: "🗜", "7z": "🗜", mp4: "🎬", mp3: "🎵", txt: "📄", md: "📄" };
+let busqueda = "", orden = "fecha";
+const ext = (n) => (String(n).match(/\\.([^.]+)$/)?.[1] ?? "").toLowerCase();
+function peso(b) { return b < 1024 ? b + " B" : b < 1048576 ? Math.ceil(b / 1024) + " KB" : (b / 1048576).toLocaleString("es", { maximumFractionDigits: 1 }) + " MB"; }
+function accion(a, v) { if (a === "orden") { orden = v; pintarLista(); pintarChips(); } }
+function alEscribir(el) { if (el.id === "buscar") { busqueda = el.value.toLowerCase(); pintarLista(); } }
+function pintarChips() {
+  document.getElementById("chips").innerHTML = [["fecha", "Recientes"], ["nombre", "Nombre"], ["tamano", "Tamaño"]]
+    .map(([v, t]) => '<button data-accion="orden" data-valor="' + v + '" aria-pressed="' + (orden === v) + '">' + t + "</button>").join("");
+}
+function pintar() {
+  const fs = datos.archivos;
+  raiz.innerHTML = '<div class="cabecera"><div><h1>Mis archivos privados</h1><div class="sub">' + fs.length + " archivos · " + peso(fs.reduce((s, f) => s + f.tamano, 0)) + "</div></div>" +
+    boton(datos.url, "Gestionar en Moodle") + "</div>" +
+    (fs.length ? '<div class="fila" style="flex-wrap:wrap;justify-content:space-between;margin-bottom:6px"><input type="search" id="buscar" placeholder="Buscar archivo" aria-label="Buscar archivo"><div class="chips" id="chips"></div></div>' : "") +
+    '<div id="lista"></div><p class="sub">Para entregar uno en una tarea, pídeselo al asistente en el chat: te mostrará una vista previa antes de hacer nada.</p>';
+  if (!fs.length) { document.getElementById("lista").innerHTML = '<div class="panel vacio">No tienes archivos privados. Puedes subirlos desde la app de Moodle (menú → Archivos) o con "Gestionar en Moodle".</div>'; return; }
+  pintarChips();
+  pintarLista();
+}
+function pintarLista() {
+  const lista = datos.archivos.filter((f) => !busqueda || (f.carpeta + f.nombre).toLowerCase().includes(busqueda));
+  const cmp = { fecha: (a, b) => (b.fecha ?? 0) - (a.fecha ?? 0), nombre: (a, b) => a.nombre.localeCompare(b.nombre, "es"), tamano: (a, b) => b.tamano - a.tamano }[orden];
+  const carpetas = [...new Set(lista.map((f) => f.carpeta))].sort((a, b) => a.localeCompare(b, "es"));
+  let html = "";
+  for (const c of carpetas) {
+    if (carpetas.length > 1 || c !== "/") html += "<h2>📁 " + esc(c === "/" ? "Raíz" : c.replace(/^\\/|\\/$/g, "")) + "</h2>";
+    html += "<table>" + lista.filter((f) => f.carpeta === c).sort(cmp).map((f) => '<tr><td style="width:26px;text-align:center" aria-hidden="true">' + (ICONO[ext(f.nombre)] ?? "📄") + "</td><td>" +
+      enlace(f.url, f.nombre) + '</td><td class="num sub" style="width:76px">' + peso(f.tamano) + '</td><td class="num sub ancho" style="width:100px">' + (f.fecha ? esc(hace(f.fecha)) : "") + "</td></tr>").join("") + "</table>";
+  }
+  document.getElementById("lista").innerHTML = html || '<div class="panel vacio">No hay coincidencias.</div>';
+}
+`;
+
 function pagina(titulo, codigo) {
   return `<!doctype html>
 <html lang="es">
@@ -895,6 +932,7 @@ const PAGINAS = {
   notificaciones: ["Notificaciones", NOTIFICACIONES],
   grupos: ["Mis grupos", GRUPOS],
   previa: ["Vista previa", PREVIA],
+  archivos: ["Mis archivos privados", ARCHIVOS],
 };
 
 const cache = new Map();

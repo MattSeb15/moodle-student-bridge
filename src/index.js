@@ -863,9 +863,15 @@ herramienta(
   {},
   async () => {
     const fs = await moodle().archivosPrivados();
-    if (!fs.length) return "No tienes archivos privados. Puedes subirlos desde la app de Moodle (menú → Archivos) o desde la web (Mis archivos privados).";
-    return ["# Mis archivos privados", ...fs.map((f) => `- ${f.ruta} (${Math.ceil((f.filesize ?? 0) / 1024)} KB · ${fecha(f.timemodified)})`), "", "Para entregar uno: preparar_entrega con privados=[\"nombre\"]."].join("\n");
+    const datos = {
+      url: `${moodle().url}/user/files.php`,
+      archivos: fs.map((f) => ({ nombre: f.filename, carpeta: f.filepath || "/", tamano: f.filesize ?? 0, fecha: f.timemodified ?? null, url: enlaceNavegador(f.url) })),
+    };
+    if (!fs.length) return { datos, texto: "No tienes archivos privados. Puedes subirlos desde la app de Moodle (menú → Archivos) o desde la web (Mis archivos privados)." };
+    const texto = ["# Mis archivos privados", ...fs.map((f) => `- ${f.ruta} (${Math.ceil((f.filesize ?? 0) / 1024)} KB · ${fecha(f.timemodified)})`), "", "Para entregar uno: preparar_entrega con privados=[\"nombre\"]."].join("\n");
+    return { texto, datos };
   },
+  { ui: "archivos" },
 );
 
 // Renovar el token desde el chat (solo remoto): enlace temporal a la página "Conectar Moodle".

@@ -22,6 +22,7 @@ aspecto parecido al de Moodle. Usan la extensión oficial [MCP Apps](https://git
 | `ver_discusion` | La discusión del foro con las respuestas anidadas y adjuntos |
 | `notificaciones` | La campana de Moodle: no leídas marcadas y filtro "Solo sin leer" |
 | `mis_grupos` | Tus grupos por curso, con sus integrantes |
+| `archivos_privados` | Tus archivos privados por carpeta, con búsqueda y orden (recientes, nombre, tamaño) |
 | `preparar_*` | **Vista previa** de la acción (qué quedará, avisos y bloqueos). No tiene botón de confirmar: se confirma siempre en el chat, y el código de confirmación no llega al widget |
 
 ## Qué clientes los muestran
