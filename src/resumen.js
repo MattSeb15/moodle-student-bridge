@@ -1,6 +1,6 @@
 // Formateo compartido entre el servidor MCP (resumen_semanal) y los recordatorios push.
 
-import { fecha, faltan, htmlATexto } from "./moodle.js";
+import { extracto, fecha, faltan, htmlATexto } from "./moodle.js";
 
 /** "Sellos 2 is due" / "Vencimiento de Guía APE 6" → "Sellos 2" / "Guía APE 6" */
 export function nombreEvento(e) {
@@ -81,13 +81,13 @@ export async function resumen(m, { dias = 7, conDatos = false } = {}) {
       titulo: d.name,
       curso: d.curso,
       fecha: d.created,
-      extracto: htmlATexto(d.message).replace(/\n+/g, " ").slice(0, 250),
+      extracto: extracto(d.message, 250),
       url: `${m.url}/mod/forum/discuss.php?d=${d.discussion}`,
     }));
     s.push("", `## Anuncios de profesores (últimos 7 días): ${anuncios.length}`);
     s.push(
       anuncios
-        .map((d) => `- [discusión ${d.discussion}] ${d.name} — ${d.curso} (${fecha(d.created)})\n  ${htmlATexto(d.message).replace(/\n+/g, " ").slice(0, 250)}`)
+        .map((d) => `- [discusión ${d.discussion}] ${d.name} — ${d.curso} (${fecha(d.created)})\n  ${extracto(d.message, 250)}`)
         .join("\n"),
     );
   }

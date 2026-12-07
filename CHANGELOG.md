@@ -27,6 +27,9 @@
   - `archivos_privados`: tus archivos privados por carpeta, con búsqueda y orden.
   - `preparar_*`: vista previa de la acción (qué quedará, avisos, bloqueos). Sin botón de confirmar:
     se confirma en el chat como siempre, y el código no llega al widget.
+- **Tablas legibles:** las tablas que ponen los profesores (retroalimentación, enunciados, foros, mensajes)
+  ahora llegan como tablas Markdown al chat y se dibujan como tabla en los widgets, junto con listas y
+  enlaces.
 - **Asistencia mínima configurable:** `MOODLE_ASISTENCIA_MINIMA` (y "Minimum attendance" en la
   configuración del `.mcpb`). Ahora es 70 % por defecto (antes 80 %).
 - El texto de siempre no cambia: los clientes sin widgets y el asistente lo siguen recibiendo. El widget

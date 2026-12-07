@@ -362,7 +362,24 @@ export function htmlATexto(html = "") {
     .replace(/\n{3,}/g, "\n\n")
     .replace(/\n\n(- )/g, "\n$1")
     .replace(/\|\n\n(?=[^\n]*\|)/g, "|\n")
+    .trim()
+    .replace(/(?:^[^\n]*\| *$\n?)+/gm, (b) => `\n${tablaMarkdown(b)}\n\n`)
+    .replace(/\n{3,}/g, "\n\n")
     .trim();
+}
+
+/** Texto corto de una línea (para listas): sin las filas separadoras de las tablas. */
+export function extracto(html, max) {
+  return htmlATexto(html).split("\n").filter((l) => !/^\|[\s:|-]+\|$/.test(l)).join(" ").replace(/\s+/g, " ").trim().slice(0, max);
+}
+
+/** "a | b |" (una fila por línea) → tabla Markdown con encabezado, para que el chat y los widgets la dibujen. */
+function tablaMarkdown(bloque) {
+  const filas = bloque.replace(/\n$/, "").split("\n").map((l) => l.replace(/\| *$/, "").split("|").map((c) => c.trim())).filter((f) => f.some(Boolean));
+  if (!filas.length) return "";
+  const n = Math.max(...filas.map((f) => f.length));
+  const linea = (f) => `| ${Array.from({ length: n }, (_, i) => f[i] ?? "").join(" | ")} |`;
+  return [linea(filas[0]), linea(Array(n).fill("---")), ...filas.slice(1).map(linea)].join("\n");
 }
 
 /** Texto de un .docx o .pptx (ambos son ZIP con XML). Devuelve null si no es ninguno. */

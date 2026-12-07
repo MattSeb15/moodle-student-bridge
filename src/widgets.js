@@ -203,6 +203,14 @@ details summary { cursor: pointer; color: var(--enlace); font-size: 13px; }
 .avatar { width: 24px; height: 24px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 10px; font-weight: 700;
   flex: none; color: #fff; }
 .fila { display: flex; gap: 8px; align-items: center; }
+.arriba > td { vertical-align: top; } .arriba > td.num { padding-top: 17px; }
+.rico { overflow-wrap: anywhere; }
+.rico p { margin: 0 0 6px; } .rico p:last-child { margin-bottom: 0; }
+.rico ul { margin: 0 0 6px; padding-left: 18px; }
+.rico .tabla { overflow-x: auto; margin: 4px 0 6px; }
+.rico table { width: auto; min-width: 50%; border: 1px solid var(--borde); font-size: 12.5px; }
+.rico th, .rico td { border: 1px solid var(--borde); padding: 3px 8px; vertical-align: top; text-align: left; }
+.rico th { background: var(--panel); font-weight: 600; }
 @media (max-width: 560px) { .ancho { display: none; } body { padding: 8px; } }
 `;
 
@@ -233,6 +241,45 @@ function iniciales(nombre) { return (String(nombre).match(/\\p{L}+/gu) ?? ["?"])
 function avatar(nombre) {
   const colores = ["#1f6feb", "#0f9d8a", "#7048e8", "#d9480f", "#c2255c", "#2f9e44", "#5c7cfa", "#e67700"];
   return '<span class="avatar" style="background:' + colores[tono(nombre) % colores.length] + '" aria-hidden="true">' + esc(iniciales(nombre)) + "</span>";
+}
+// Texto de Moodle (ya convertido de HTML) con formato: tablas "a | b |", listas "- " y enlaces.
+function enlacesEn(t) {
+  return esc(t).replace(/(https?:\\/\\/[^\\s<>()"']+)/g, (u) => '<button class="enlace" data-url="' + u + '">' + u + "</button>");
+}
+function rico(texto) {
+  const lineas = String(texto ?? "").split("\\n");
+  let html = "", parrafo = [], lista = [], filas = [];
+  const cerrar = () => {
+    if (parrafo.length) html += "<p>" + parrafo.map(enlacesEn).join("<br>") + "</p>";
+    if (lista.length) html += "<ul>" + lista.map((l) => "<li>" + enlacesEn(l) + "</li>").join("") + "</ul>";
+    if (filas.length) {
+      const n = Math.max(...filas.map((f) => f.length));
+      const celdas = (f, tag) => "<tr>" + Array.from({ length: n }, (_, i) => "<" + tag + ">" + enlacesEn(f[i] ?? "") + "</" + tag + ">").join("") + "</tr>";
+      html += '<div class="tabla"><table>' + (filas.length > 1 ? "<thead>" + celdas(filas[0], "th") + "</thead>" : "") +
+        "<tbody>" + filas.slice(filas.length > 1 ? 1 : 0).map((f) => celdas(f, "td")).join("") + "</tbody></table></div>";
+    }
+    parrafo = []; lista = []; filas = [];
+  };
+  for (const l of lineas) {
+    if (/^\\|[\\s:|-]+\\|\\s*$/.test(l) && filas.length) {
+      continue;
+    } else if (/\\|\\s*$/.test(l) && /\\S/.test(l.replace(/\\|/g, ""))) {
+      if (!filas.length) cerrar();
+      filas.push(l.replace(/^\\s*\\|/, "").replace(/\\|\\s*$/, "").split("|").map((c) => c.trim()));
+    } else if (/^\\s*\\|\\s*$/.test(l)) {
+      continue;
+    } else if (/^- /.test(l)) {
+      if (!lista.length) cerrar();
+      lista.push(l.slice(2));
+    } else if (!l.trim()) {
+      cerrar();
+    } else {
+      if (lista.length || filas.length) cerrar();
+      parrafo.push(l);
+    }
+  }
+  cerrar();
+  return '<div class="rico">' + html + "</div>";
 }
 const app = new App({ name: "moodle-student-bridge", version: "1" });
 function tema(ctx) {
@@ -480,8 +527,8 @@ function filas(nodos, nivel, ruta) {
         '</td><td class="num"><strong>' + esc(n.total.nota ?? "—") + '</strong></td><td class="num ancho">' + esc(n.total.rango ?? "") + '</td><td class="num">' +
         (n.total.porcentaje ? '<span class="pastilla ' + color(n.total.porcentaje) + '">' + esc(n.total.porcentaje) + "</span>" : "—") + "</td></tr>";
     } else {
-      h += '<tr><td style="' + sangria + '"><div class="etiqueta">' + esc(MODULO[n.modulo] ?? n.modulo ?? "Ítem") + "</div>" + enlace(n.url, n.nombre) +
-        (n.retro ? '<details style="margin-top:4px"><summary>💬 Retroalimentación</summary><div class="panel texto" style="margin-top:6px">' + esc(n.retro) + "</div></details>" : "") +
+      h += '<tr class="arriba"><td style="' + sangria + '"><div class="etiqueta">' + esc(MODULO[n.modulo] ?? n.modulo ?? "Ítem") + "</div>" + enlace(n.url, n.nombre) +
+        (n.retro ? '<details style="margin-top:4px"><summary>💬 Retroalimentación</summary><div class="panel" style="margin-top:6px">' + rico(n.retro) + "</div></details>" : "") +
         '</td><td class="num ancho">' + esc(n.ponderacion ?? "") + '</td><td class="num">' + esc(n.nota ?? "—") + '</td><td class="num ancho">' + esc(n.rango ?? "") +
         '</td><td class="num">' + (n.porcentaje ? '<span class="pastilla ' + color(n.porcentaje) + '">' + esc(n.porcentaje) + "</span>" : "—") + "</td></tr>";
     }
@@ -525,7 +572,7 @@ function pintar() {
     "</div></div></div>" + '<div class="chips">' + boton(d.entregar, "📤 Entregar en Moodle", true) + boton(d.url, "Abrir en Moodle") + "</div></div>";
   html += '<div class="panel"><div>' + (d.apertura ? "<strong>Apertura:</strong> " + esc(fechaLarga(d.apertura)) + "<br>" : "") +
     (d.vence ? "<strong>Cierre:</strong> " + esc(fechaLarga(d.vence)) + "<br>" : "") + (d.corte ? "<strong>Fecha límite:</strong> " + esc(fechaLarga(d.corte)) : "") + "</div>" +
-    (d.enunciado ? '<hr style="border:0;border-top:1px solid var(--borde)">' + (largo ? '<details><summary>Ver enunciado completo</summary><div class="texto" style="margin-top:6px">' + esc(d.enunciado) + "</div></details>" : '<div class="texto">' + esc(d.enunciado) + "</div>") : "") +
+    (d.enunciado ? '<hr style="border:0;border-top:1px solid var(--borde)">' + (largo ? '<details><summary>Ver enunciado completo</summary><div style="margin-top:6px">' + rico(d.enunciado) + "</div></details>" : rico(d.enunciado)) : "") +
     (d.adjuntos.length ? '<div style="margin-top:8px">' + archivos(d.adjuntos) + "</div>" : "") + "</div>";
   if (e) {
     const t = tiempo(d);
@@ -536,13 +583,13 @@ function pintar() {
       fila("¿Se puede entregar?", esc(e.disponibilidad)) +
       fila("Última modificación", e.modificada ? esc(fechaLarga(e.modificada)) : "") +
       fila("Archivos enviados", archivos(e.archivos)) +
-      fila("Texto en línea", e.texto ? '<details><summary>Ver texto</summary><div class="texto">' + esc(e.texto) + "</div></details>" : "") +
+      fila("Texto en línea", e.texto ? '<details><summary>Ver texto</summary><div>' + rico(e.texto) + "</div></details>" : "") +
       fila("Avisos", e.avisos.map(esc).join("<br>")) + "</table>";
   }
   if (r) {
     html += "<h2>Comentario</h2><table>" + fila("Calificación", "<strong>" + esc(r.nota ?? "—") + (d.notaMaxima ? " / " + esc(d.notaMaxima) : "") + "</strong>") +
       fila("Calificado el", r.fecha ? esc(fechaLarga(r.fecha)) : "") +
-      fila("Comentarios de retroalimentación", r.comentarios.map((c) => '<div class="texto">' + esc(c) + "</div>").join("<hr>")) +
+      fila("Comentarios de retroalimentación", r.comentarios.map((c) => rico(c)).join("<hr>")) +
       fila("Archivos del profesor", archivos(r.archivos)) + "</table>";
   }
   raiz.innerHTML = html;
@@ -729,7 +776,7 @@ function pintarLista() {
     html += '<div style="border:1px solid var(--borde);border-radius:var(--radio);margin-bottom:6px">' +
       '<button data-accion="plegar" data-valor="' + i + '" aria-expanded="' + !!abierta + '" style="width:100%;border:0;border-radius:var(--radio);display:flex;justify-content:space-between;gap:8px;background:var(--panel);padding:6px 10px;font-weight:600">' +
       "<span>" + (abierta ? "▾ " : "▸ ") + esc(s.nombre || "Sección " + i) + '</span><span class="sub">' + (con ? hechas + "/" + con + " · " : "") + s.actividades.length + " act.</span></button>" +
-      (abierta ? (s.resumen ? '<div class="sub texto" style="padding:6px 10px 0">' + esc(s.resumen) + "</div>" : "") + (acts.length ? "<table>" + acts.map(actividad).join("") + "</table>" : '<div class="vacio">Sin actividades.</div>') : "") +
+      (abierta ? (s.resumen ? '<div class="sub" style="padding:6px 10px 0">' + rico(s.resumen) + "</div>" : "") + (acts.length ? "<table>" + acts.map(actividad).join("") + "</table>" : '<div class="vacio">Sin actividades.</div>') : "") +
       "</div>";
   });
   document.getElementById("lista").innerHTML = html || '<div class="panel vacio">No hay coincidencias.</div>';
@@ -765,7 +812,7 @@ function pintar() {
     html += '<div style="display:flex;gap:6px;margin:4px 0;' + (m.tuyo ? "flex-direction:row-reverse" : "") + '">' + (m.tuyo ? "" : avatar(m.autor)) +
       '<div style="max-width:80%;padding:6px 10px;border-radius:12px;' + (m.tuyo ? "background:var(--primario);color:var(--primario-texto);border-bottom-right-radius:4px" : "background:var(--panel);border-bottom-left-radius:4px") + '">' +
       (m.tuyo ? "" : '<div style="font-size:11.5px;font-weight:600">' + esc(m.autor) + "</div>") +
-      '<div class="texto">' + esc(m.texto) + '</div><div style="font-size:10.5px;opacity:.75;text-align:right">' + esc(hora(m.fecha)) + "</div></div></div>";
+      rico(m.texto) + '</div><div style="font-size:10.5px;opacity:.75;text-align:right">' + esc(hora(m.fecha)) + "</div></div></div>";
   }
   raiz.innerHTML = html;
 }
@@ -797,7 +844,7 @@ function pintar() {
   let html = '<div class="cabecera"><div><h1>' + esc(datos.titulo) + '</h1><div class="sub">' + datos.posts.length + " mensajes</div></div>" + boton(datos.url, "Responder en Moodle") + "</div>";
   html += datos.posts.map((p, i) => '<div style="margin:6px 0 6px ' + p.nivel * 16 + "px;border:1px solid var(--borde);border-radius:var(--radio);padding:8px 10px;" + (i === 0 ? "border-left:3px solid var(--primario)" : "") + '">' +
     '<div class="fila">' + avatar(p.autor) + '<div><div style="font-weight:600">' + esc(p.asunto) + '</div><div class="sub">' + esc(p.autor) + " · " + esc(fechaLarga(p.fecha)) + "</div></div></div>" +
-    '<div class="texto" style="margin-top:6px">' + esc(p.texto) + "</div>" +
+    '<div style="margin-top:6px">' + rico(p.texto) + "</div>" +
     (p.adjuntos?.length ? '<div style="margin-top:4px">' + p.adjuntos.map((a) => enlace(a.url, "📎 " + a.nombre)).join(" · ") + "</div>" : "") + "</div>").join("");
   raiz.innerHTML = html;
 }
@@ -842,7 +889,7 @@ const CLASE = { bloqueo: "peligro", aviso: "aviso", lista: "" };
 function pintar() {
   const d = datos;
   let html = '<div class="cabecera"><div><div class="etiqueta">Vista previa · aún no se ha hecho nada</div><h1>' + esc(d.titulo ?? "Acción preparada") + "</h1></div></div>";
-  if (d.filas.length) html += "<table>" + d.filas.map(([k, v]) => '<tr><th style="width:30%;border-bottom:1px solid var(--borde);font-weight:600;vertical-align:top">' + esc(k) + '</th><td class="texto">' + esc(v) + "</td></tr>").join("") + "</table>";
+  if (d.filas.length) html += "<table>" + d.filas.map(([k, v]) => '<tr><th style="width:30%;border-bottom:1px solid var(--borde);font-weight:600;vertical-align:top">' + esc(k) + '</th><td>' + rico(v) + "</td></tr>").join("") + "</table>";
   for (const b of d.bloques) {
     const c = CLASE[b.tipo];
     html += '<div class="panel" style="margin-top:8px;' + (c ? "background:var(--" + c + ");color:var(--" + c + "-fuerte)" : "") + '">' +

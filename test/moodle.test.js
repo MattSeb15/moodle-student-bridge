@@ -40,7 +40,7 @@ test("aplanar arma parámetros anidados al estilo Moodle", () => {
 test("htmlATexto: listas, entidades, tablas y espacios", () => {
   const html = "<p>Hola&nbsp;&aacute;rbol &ndash; ok</p>\r\n<ul><li>uno</li>\r\n<li>dos</li></ul>" +
     "<table><tr>\r\n<td><p>A</p></td>\r\n<td>B</td></tr><tr><td>1</td><td>2</td></tr></table>";
-  assert.equal(htmlATexto(html), "Hola árbol – ok\n- uno\n- dos\n\nA | B |\n1 | 2 |");
+  assert.equal(htmlATexto(html), "Hola árbol – ok\n- uno\n- dos\n\n| A | B |\n| --- | --- |\n| 1 | 2 |");
   assert.equal(htmlATexto('<a href="https://x.y">link</a>'), "link (https://x.y)");
   assert.equal(htmlATexto("&#241;&#x41;"), "ñA");
 });
@@ -156,4 +156,11 @@ test("notificacionesNuevas filtra por ventana y por calificaciones", () => {
     { subject: "Retroalimentación", timecreated: ahora - 60, read: true },
   ];
   assert.deepEqual(notificacionesNuevas(n, { ahora, intervaloMin: 60 }).map((x) => x.subject), ["Calificación publicada"]);
+});
+
+test("htmlATexto deja las tablas como Markdown y extracto las aplana sin separadores", async () => {
+  const { htmlATexto, extracto } = await import("../src/moodle.js");
+  const html = "<p>Nota</p><table><tr><td>Ejercicio</td><td>Calificación</td></tr><tr><td>1</td><td>0,5</td></tr><tr><td></td><td></td></tr></table><p>Buen trabajo</p>";
+  assert.equal(htmlATexto(html), "Nota\n\n| Ejercicio | Calificación |\n| --- | --- |\n| 1 | 0,5 |\n\nBuen trabajo");
+  assert.equal(extracto(html, 200), "Nota | Ejercicio | Calificación | | 1 | 0,5 | Buen trabajo");
 });

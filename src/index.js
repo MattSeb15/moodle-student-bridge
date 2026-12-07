@@ -5,7 +5,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
-import { Moodle, MoodleError, cargarEnv, esProfesor, fecha, faltan, hace, htmlATexto, nombreRol, normalizar } from "./moodle.js";
+import { Moodle, MoodleError, cargarEnv, esProfesor, extracto, fecha, faltan, hace, htmlATexto, nombreRol, normalizar } from "./moodle.js";
 import { contenidoArchivo, paginasPorLectura, tipoArchivo } from "./archivos.js";
 import { datosEvento, formatearEvento, resumen } from "./resumen.js";
 import { analizarTarea, describirEntrega, registrarEscritura } from "./escritura.js";
@@ -299,7 +299,7 @@ herramienta(
         fecha: n.timecreated,
         leida: !!n.read,
         url: n.contexturl || null,
-        extracto: n.smallmessage && n.smallmessage !== n.subject ? htmlATexto(n.smallmessage).replace(/\n/g, " ").slice(0, 300) : null,
+        extracto: n.smallmessage && n.smallmessage !== n.subject ? extracto(n.smallmessage, 300) : null,
       })),
       url: `${moodle().url}/message/output/popup/notifications.php`,
     };
@@ -309,7 +309,7 @@ herramienta(
       ...lista.map(
         (n) =>
           `- ${n.read ? "" : "● "}${n.subject}\n  ${fecha(n.timecreated)}${n.contexturl ? ` · ${n.contexturl}` : ""}${
-            n.smallmessage && n.smallmessage !== n.subject ? `\n  ${htmlATexto(n.smallmessage).replace(/\n/g, " ").slice(0, 300)}` : ""
+            n.smallmessage && n.smallmessage !== n.subject ? `\n  ${extracto(n.smallmessage, 300)}` : ""
           }`,
       ),
     ].join("\n");
@@ -375,7 +375,7 @@ herramienta(
         autor: d.userfullname ?? null,
         fecha: d.created,
         respuestas: d.numreplies || 0,
-        extracto: htmlATexto(d.message).replace(/\n+/g, " ").slice(0, 400),
+        extracto: extracto(d.message, 400),
         url: `${moodle().url}/mod/forum/discuss.php?d=${d.discussion}`,
       })),
     };
@@ -385,7 +385,7 @@ herramienta(
         (d) =>
           `- [discusión ${d.discussion}] ${d.name}\n  ${d.curso} · ${d.foro} · ${d.userfullname ?? "?"} · ${fecha(d.created)}${
             d.numreplies ? ` · ${d.numreplies} respuestas` : ""
-          }\n  ${htmlATexto(d.message).replace(/\n+/g, " ").slice(0, 400)}`,
+          }\n  ${extracto(d.message, 400)}`,
       )
       .join("\n");
     return { texto, datos };
