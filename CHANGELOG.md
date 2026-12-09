@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.11.1 — 2026-12-09
+
+- **README renovado** (inglés y español), para que también se vea en npm: badges de npm (versión,
+  descargas, provenance), lo más destacado, tabla de instalación por cliente y galería con capturas de
+  los widgets. Las capturas están en `docs/img/` y no se incluyen en el paquete npm.
+- Corrección en la documentación: la asistencia mínima por defecto es 70 % (decía 80 %).
+- Sin cambios en el código.
+
 ## 1.11.0 — 2026-12-06
 
 - **Widgets (MCP Apps):** en los clientes que los muestran (Claude, ChatGPT, VS Code y otros), estas
