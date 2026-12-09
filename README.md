@@ -1,13 +1,25 @@
-# Moodle Student Bridge
+<div align="center">
 
-🇪🇸 [Leer en español](README.es.md)
+# 🎓 Moodle Student Bridge
 
-[![CI](https://github.com/MattSeb15/moodle-student-bridge/actions/workflows/ci.yml/badge.svg)](https://github.com/MattSeb15/moodle-student-bridge/actions/workflows/ci.yml)
-[![npm](https://img.shields.io/npm/v/moodle-student-bridge)](https://www.npmjs.com/package/moodle-student-bridge)
+**Connect Claude (or any MCP client) to your Moodle as a student.**<br>
+Deadlines, assignments, rubrics, course files, grades, attendance and messages, right in the chat,<br>
+with interactive Moodle-style widgets. No admin-issued API token needed.
+
+[![npm version](https://img.shields.io/npm/v/moodle-student-bridge?color=cb3837&logo=npm)](https://www.npmjs.com/package/moodle-student-bridge)
+[![npm downloads](https://img.shields.io/npm/dt/moodle-student-bridge?color=cb3837&label=downloads)](https://www.npmjs.com/package/moodle-student-bridge)
+[![npm provenance](https://img.shields.io/badge/npm-provenance-2ea44f?logo=npm)](https://www.npmjs.com/package/moodle-student-bridge#provenance)
+[![CI](https://github.com/MattSeb15/moodle-student-bridge/actions/workflows/ci.yml/badge.svg)](https://github.com/MattSeb15/moodle-student-bridge/actions/workflows/ci.yml)<br>
+[![MCP Apps](https://img.shields.io/badge/MCP_Apps-20_widgets-6f42c1)](docs/WIDGETS.md)
+[![Claude Desktop](https://img.shields.io/badge/Claude_Desktop-.mcpb-d97757)](https://github.com/MattSeb15/moodle-student-bridge/releases/latest)
+[![Node](https://img.shields.io/node/v/moodle-student-bridge?color=339933&logo=node.js&logoColor=white)](package.json)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**Connect Claude to your Moodle as a student**: deadlines, assignments, rubrics, quizzes, course
-files, announcements, notifications, grades, classmates and groups. Optional reminders on your phone.
+🇪🇸 [Leer en español](README.es.md) · [Install](#install) · [Widgets](#widgets) · [Tools](#tools) · [Remote mode](#use-it-from-claudeai-and-your-phone-remote-mode) · [Changelog](CHANGELOG.md)
+
+<img src="docs/img/inicio.png" alt="Weekly summary widget: counters, overdue work, what's due with a Submit button, announcements and unread notifications" width="760">
+
+</div>
 
 Built for students whose university **doesn't give them an API token**. It uses the same token as the
 **official Moodle mobile app** (service `moodle_mobile_app`), which any student can get with their own
@@ -17,6 +29,15 @@ account. It works with any Moodle site that has the mobile app enabled.
 > [Write mode](#write-mode-optional) (submit, edit and delete submissions; messages; forums) must
 > be enabled on purpose and always asks for confirmation.
 
+## ✨ Highlights
+
+- 🧩 **20 interactive widgets** ([MCP Apps](https://github.com/modelcontextprotocol/ext-apps)): timeline, month calendar, course page, gradebook, attendance, messages, forums and more, looking like Moodle but easier to read. *(1.11)*
+- 📤 **Submit in Moodle** button on every pending assignment: it opens the assignment ready to upload (`action=editsubmission`), so Moodle applies its own rules. *(1.10.1)*
+- 📄 **Reads course files**: PDFs page by page, **scanned PDFs as images** the AI can read, Word and Excel as Markdown with real tables, PowerPoint and HTML. *(1.10.1)*
+- 🏫 **Works across universities**: it checks which functions your Moodle allows and hides the tools that wouldn't work. *(1.10.1)*
+- 📱 **Use it anywhere**: Claude Desktop (one-click `.mcpb`), Claude Code, claude.ai and the Claude phone app (remote mode, one-click Render deploy), plus Gemini CLI, ChatGPT, VS Code, Cursor and other MCP clients.
+- 🔒 **Safe by design**: read-only by default, two-step confirmation for every change, token scrubbed from every output, anonymous mode for classmates, and npm releases published with **provenance** from GitHub Actions.
+
 ## What you can ask
 
 - *"What do I have due this week?"*
@@ -24,12 +45,58 @@ account. It works with any Moodle site that has the mobile app enabled.
 - *"Read the Kepler's laws PDF from the course and summarize it."*
 - *"Check my report against the rubric before I submit it."*
 - *"How am I doing in Calculus? What do I need on the final?"*
+- *"How many more classes can I miss in Physics?"*
 - *"Who's in my group for the Calculus project?"*
 - *"Submit `guide6.zip` to Guide 6."* (write mode: preview first, then confirm)
 
 📖 **[Use cases with examples](docs/CASOS_DE_USO.md)** (Spanish).
 
-The tool names are in Spanish, but Claude understands requests in any language.
+## Install
+
+You need a Moodle token first ([step 1](#1-get-your-token), one command). Then pick where you use it:
+
+| Where | How | Guide |
+|---|---|---|
+| **Claude Desktop** | Download `moodle-student-bridge.mcpb` from the [latest release](https://github.com/MattSeb15/moodle-student-bridge/releases/latest), double-click it and paste your URL and token | [below](#2-connect-it-to-claude-or-another-mcp-client) |
+| **Claude Code** | `claude mcp add moodle-student -e MOODLE_URL=… -e MOODLE_TOKEN=… -- npx -y moodle-student-bridge` | [below](#2-connect-it-to-claude-or-another-mcp-client) |
+| **claude.ai and the Claude phone app** | Deploy your own server (one click on Render) and add it as a custom connector | [docs/REMOTO.md](docs/REMOTO.md) |
+| **Gemini CLI, ChatGPT, VS Code, Cursor, LM Studio, Ollama…** | Standard MCP server over stdio or HTTP | [docs/CLIENTES.md](docs/CLIENTES.md) |
+
+## Widgets
+
+In clients that support [MCP Apps](https://github.com/modelcontextprotocol/ext-apps) (Claude, ChatGPT, VS Code…),
+20 tools open an **interactive view inside the chat** that looks like Moodle but is easier to read: compact,
+with collapsible sections, "See more" for long texts, teachers' tables drawn as real tables, light and dark
+themes, and a **📤 Submit in Moodle** button where it makes sense. Other clients get the same text as before.
+
+<table>
+  <tr>
+    <td width="50%" valign="top"><img src="docs/img/vencimientos.png" alt="Timeline widget"><br><sub><b>Timeline</b> · <code>proximos_vencimientos</code>: urgency in color and 📤 Submit in Moodle</sub></td>
+    <td width="50%" valign="top"><img src="docs/img/calendario.png" alt="Calendar widget"><br><sub><b>Calendar</b> · <code>calendario</code>: month view with filters by type</sub></td>
+  </tr>
+  <tr>
+    <td valign="top"><img src="docs/img/tarea.png" alt="Assignment widget"><br><sub><b>Assignment</b> · <code>ver_tarea</code>: dates, brief, submission status and feedback</sub></td>
+    <td valign="top"><img src="docs/img/curso.png" alt="Course page widget"><br><sub><b>Course page</b> · <code>ver_curso</code>: collapsible sections, ✓ completion, rubric tables</sub></td>
+  </tr>
+  <tr>
+    <td valign="top"><img src="docs/img/calificaciones.png" alt="Gradebook widget"><br><sub><b>Grades</b> · <code>calificaciones</code>: categories, weights and percentages in color</sub></td>
+    <td valign="top"><img src="docs/img/asistencia.png" alt="Attendance widget"><br><sub><b>Attendance</b> · <code>asistencia</code>: per term, average total and absences left</sub></td>
+  </tr>
+  <tr>
+    <td valign="top"><img src="docs/img/participantes.png" alt="Participants widget"><br><sub><b>Participants</b> · <code>participantes</code>: roles, groups, last access, search</sub></td>
+    <td valign="top"><img src="docs/img/conversacion.png" alt="Conversation widget"><br><sub><b>Messages</b> · <code>ver_conversacion</code>: the conversation in bubbles</sub></td>
+  </tr>
+  <tr>
+    <td valign="top"><img src="docs/img/vista-previa.png" alt="Write action preview widget"><br><sub><b>Preview</b> · <code>preparar_*</code>: what will happen, warnings and blocks (confirmed in the chat)</sub></td>
+    <td valign="top"><img src="docs/img/resultado.png" alt="Confirmation result widget"><br><sub><b>Result</b> · <code>confirmar</code>: what was done and a link to check it in Moodle</sub><br><br><img src="docs/img/inicio-movil.png" alt="Weekly summary in dark mode on a narrow screen" width="200"><br><sub>Dark theme on a phone-sized screen</sub></td>
+  </tr>
+</table>
+
+Also: weekly summary, courses, grade overview, overdue work, message list, announcements, forum discussions,
+notifications, groups and private files. Widgets make no network requests (empty CSP), never write to Moodle
+and never show quiz questions. Full list: [docs/WIDGETS.md](docs/WIDGETS.md).
+
+<sub>Screenshots use sample data.</sub>
 
 ## Tools
 
@@ -50,7 +117,7 @@ The tool names are in Spanish, but Claude understands requests in any language.
 | `mensajes` | Messaging conversations |
 | `ver_conversacion` | Read a full messaging conversation (never marks as read) |
 | `calificaciones` | Your gradebook for a course |
-| `asistencia` | Attendance per course and term: percentage, sessions taken/total, best possible, and how many more absences you can afford before dropping under 80 % (configurable); flags sessions open for self-marking now |
+| `asistencia` | Attendance per course and term: percentage, sessions taken/total, best possible, and how many more absences you can afford before dropping under the minimum (70 % by default, configurable); flags sessions open for self-marking now |
 | `resumen_notas` | Total grade of every course in one call, lowest first |
 | `revisar_intento` | Review a finished quiz attempt: your answers, marks and the feedback the teacher allows |
 | `ver_actividad` | Read an activity: pages, books (by chapter), folders, links, labels, files |
@@ -64,10 +131,7 @@ The tool names are in Spanish, but Claude understands requests in any language.
 | `estado_conexion` | Diagnostics: token, Moodle version, mode and which features your Moodle supports |
 
 Courses and assignments can be referenced by id or by part of their name (`"physics"`, `"guide 6"`).
-
-## Widgets
-
-In clients that support [MCP Apps](https://github.com/modelcontextprotocol/ext-apps) (Claude, ChatGPT, VS Code…), the weekly summary, timeline, calendar, courses, course page, participants, grades, attendance, assignments, overdue work, messages, forums, notifications, groups and private files open an interactive, Moodle-like view with a **📤 Submit in Moodle** button. `preparar_*` actions show a preview (still confirmed in the chat). Other clients get the same text as before. See [docs/WIDGETS.md](docs/WIDGETS.md).
+The tool names are in Spanish, but the assistant understands requests in any language.
 
 ## Quick commands
 
@@ -80,29 +144,6 @@ Prompts that combine several tools. In Claude they show up as shortcuts:
 | `/ponme-al-dia` | What changed in the last N hours (default 72) |
 | `/preparar-examen` | Study guide, your weak spots from past attempts and a practice quiz |
 | `/revisar-tarea` | Checks your work against the brief and rubric before submitting (never submits) |
-
-## Multiple Moodle sites
-
-Add more sites to `.env` with a suffix (or run `npm run token -- --perfil institute`):
-
-```
-MOODLE_URL=https://moodle.university.edu
-MOODLE_TOKEN=...
-MOODLE_NOMBRE=university          # optional (default "principal")
-MOODLE_URL_INST=https://moodle.institute.edu
-MOODLE_TOKEN_INST=...
-MOODLE_NOMBRE_INST=institute
-```
-
-Then use `sitios` and `cambiar_sitio`. One site is active at a time; pending write actions are discarded when you switch.
-
-## Anonymous mode
-
-With `MOODLE_ANONIMO=1`, classmates appear to the AI as stable aliases (`Estudiante-7KQ2`): their names
-(in several forms) and emails are replaced in **every** tool output, including forum posts and messages.
-Teachers and you are not changed. You can still message someone by alias. If the alias list can't be
-loaded, tools return an error instead of leaking names. It's best effort: a first name alone or a
-nickname inside a post isn't replaced.
 
 ## 1. Get your token
 
@@ -260,6 +301,29 @@ Once you submit something, it stops reminding you.
 Privacy: reminder contents (assignment and course names) go through the ntfy server. You can use your
 own server with `NTFY_SERVER` and `NTFY_TOKEN`.
 
+## Multiple Moodle sites
+
+Add more sites to `.env` with a suffix (or run `npm run token -- --perfil institute`):
+
+```
+MOODLE_URL=https://moodle.university.edu
+MOODLE_TOKEN=...
+MOODLE_NOMBRE=university          # optional (default "principal")
+MOODLE_URL_INST=https://moodle.institute.edu
+MOODLE_TOKEN_INST=...
+MOODLE_NOMBRE_INST=institute
+```
+
+Then use `sitios` and `cambiar_sitio`. One site is active at a time; pending write actions are discarded when you switch.
+
+## Anonymous mode
+
+With `MOODLE_ANONIMO=1`, classmates appear to the AI as stable aliases (`Estudiante-7KQ2`): their names
+(in several forms) and emails are replaced in **every** tool output, including forum posts and messages.
+Teachers and you are not changed. You can still message someone by alias. If the alias list can't be
+loaded, tools return an error instead of leaking names. It's best effort: a first name alone or a
+nickname inside a post isn't replaced.
+
 ## Environment variables
 
 | Variable | Purpose |
@@ -302,5 +366,8 @@ npm test          # tests (no network, mocked Moodle)
 npm run probar -- ver_tarea '{"tarea":"project"}'   # call one tool against your Moodle
 npm run mcpb      # build moodle-student-bridge.mcpb for Claude Desktop
 ```
+
+Releases: pushing a `vX.Y.Z` tag publishes the package to npm from GitHub Actions (Trusted Publishing, with
+provenance) and creates the GitHub Release with the `.mcpb` attached. Changes: [CHANGELOG.md](CHANGELOG.md) (Spanish).
 
 Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). MIT license.
