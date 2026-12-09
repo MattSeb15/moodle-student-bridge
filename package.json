@@ -33,6 +33,7 @@
     "README.md",
     "README.es.md",
     "docs",
+    "!docs/img",
     "LICENSE",
     "CHANGELOG.md"
   ],
