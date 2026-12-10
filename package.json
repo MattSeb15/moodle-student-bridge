@@ -30,10 +30,12 @@
     "src",
     "!src/probar.js",
     "manifest.json",
+    "icon.png",
     "README.md",
     "README.es.md",
     "docs",
     "!docs/img",
+    "PRIVACY.md",
     "LICENSE",
     "CHANGELOG.md"
   ],

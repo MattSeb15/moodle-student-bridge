@@ -10,3 +10,5 @@ descargas/
 docs/
 src/probar.js
 test/
+plugin/
+.claude-plugin/

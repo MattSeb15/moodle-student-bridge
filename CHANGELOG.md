@@ -1,5 +1,16 @@
 # Changelog
 
+## Sin publicar
+
+- **Plugin de Claude** en `plugin/` (servidor local con `npx`, versión fijada) y marketplace propio en
+  `.claude-plugin/marketplace.json`: `/plugin install moodle-student-bridge --marketplace MattSeb15/moodle-student-bridge`.
+  Preparado para enviarlo al directorio de Claude.
+- **Logo** (`icon.png`, fuente en `docs/logo/logo.svg`): en la extensión `.mcpb`, el plugin y el README.
+- **Anotaciones MCP** en todas las herramientas (`title`, `readOnlyHint`, `destructiveHint`), en
+  `src/anotaciones.js`; un test comprueba que ninguna herramienta queda sin ellas.
+- **Política de privacidad** (`PRIVACY.md`) enlazada desde `manifest.json` (`privacy_policies`), el
+  plugin y los README.
+
 ## 1.11.1 — 2026-12-09
 
 - **README renovado** (inglés y español), para que también se vea en npm: badges de npm (versión,

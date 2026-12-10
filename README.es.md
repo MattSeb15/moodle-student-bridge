@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="icon.png" alt="Logo de Moodle Student Bridge" width="96" height="96">
+
 # 🎓 Moodle Student Bridge
 
 **Conecta a Claude (o cualquier cliente MCP) con tu Moodle como estudiante.**<br>
@@ -58,6 +60,7 @@ Primero necesitas tu token de Moodle ([paso 1](#1-obtener-tu-token), un comando)
 | Dónde | Cómo | Guía |
 |---|---|---|
 | **Claude Desktop** | Descarga `moodle-student-bridge.mcpb` de la [última versión](https://github.com/MattSeb15/moodle-student-bridge/releases/latest), ábrelo con doble clic y pega tu URL y tu token | [abajo](#2-conectarlo-a-claude-u-otro-cliente-mcp) |
+| **Claude Code (plugin)** | `/plugin install moodle-student-bridge --marketplace MattSeb15/moodle-student-bridge`; pide tu URL y tu token | [plugin/README.md](plugin/README.md) |
 | **Claude Code** | `claude mcp add moodle-student -e MOODLE_URL=… -e MOODLE_TOKEN=… -- npx -y moodle-student-bridge` | [abajo](#2-conectarlo-a-claude-u-otro-cliente-mcp) |
 | **claude.ai y la app de Claude del celular** | Despliega tu propio servidor (un clic en Render) y agrégalo como conector personalizado | [docs/REMOTO.md](docs/REMOTO.md) |
 | **Gemini CLI, ChatGPT, VS Code, Cursor, LM Studio, Ollama…** | Servidor MCP estándar por stdio o HTTP | [docs/CLIENTES.md](docs/CLIENTES.md) |
@@ -374,6 +377,7 @@ Las variables de entorno tienen prioridad sobre el `.env`.
   de navegador, datos de aplicaciones y del propio MCP), aunque un documento malicioso engañe a Claude.
 - Lista cerrada de funciones de Moodle: en solo lectura no se puede enviar ninguna de escritura.
 - El token se oculta en todas las salidas, errores y registros.
+- Ver [SECURITY.md](SECURITY.md) y la [política de privacidad](PRIVACY.md).
 
 ## Desarrollo
 

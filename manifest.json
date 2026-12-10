@@ -8,6 +8,14 @@
   "author": {
     "name": "MattSeb15"
   },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/MattSeb15/moodle-student-bridge"
+  },
+  "homepage": "https://github.com/MattSeb15/moodle-student-bridge",
+  "documentation": "https://github.com/MattSeb15/moodle-student-bridge#readme",
+  "support": "https://github.com/MattSeb15/moodle-student-bridge/issues",
+  "icon": "icon.png",
   "license": "MIT",
   "keywords": [
     "moodle",
@@ -260,5 +268,8 @@
     "runtimes": {
       "node": ">=20.12.0"
     }
-  }
+  },
+  "privacy_policies": [
+    "https://github.com/MattSeb15/moodle-student-bridge/blob/main/PRIVACY.md"
+  ]
 }
