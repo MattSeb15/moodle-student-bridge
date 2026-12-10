@@ -5,7 +5,7 @@
 - **Plugin de Claude** en `plugin/` (servidor local con `npx`, versión fijada) y marketplace propio en
   `.claude-plugin/marketplace.json`: `/plugin install moodle-student-bridge --marketplace MattSeb15/moodle-student-bridge`.
   Preparado para enviarlo al directorio de Claude.
-- **Logo** (`icon.png`, fuente en `docs/logo/logo.svg`): en la extensión `.mcpb`, el plugin y el README.
+- **Logo**: icono `icon.png` (512×512, fondo transparente) en la extensión `.mcpb` y el plugin, y logotipo completo en la cabecera de los README (`docs/img/logo.png`).
 - **Anotaciones MCP** en todas las herramientas (`title`, `readOnlyHint`, `destructiveHint`), en
   `src/anotaciones.js`; un test comprueba que ninguna herramienta queda sin ellas.
 - **Política de privacidad** (`PRIVACY.md`) enlazada desde `manifest.json` (`privacy_policies`), el

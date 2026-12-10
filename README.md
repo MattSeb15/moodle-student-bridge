@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="icon.png" alt="Moodle Student Bridge logo" width="96" height="96">
+<img src="docs/img/logo.png" alt="Moodle Student Bridge" width="320">
 
 # 🎓 Moodle Student Bridge
 
