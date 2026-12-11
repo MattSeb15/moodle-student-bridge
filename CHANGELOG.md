@@ -1,5 +1,11 @@
 # Changelog
 
+## Sin publicar
+
+- **Plugin remoto** en `plugin-remoto/` (`moodle-student-bridge-remote`): conecta Claude por URL a tu propio servidor
+  (Render u otro), sin ejecutar nada en tu equipo. Es la variante que se puede enviar al directorio de Claude,
+  que solo acepta servidores locales de organizaciones verificadas.
+
 ## 1.12.0 — 2026-12-11
 
 - **Plugin de Claude** en `plugin/` (servidor local con `npx`, versión fijada) y marketplace propio en

@@ -38,5 +38,6 @@ test("el plugin de Claude usa la misma versión que el paquete", () => {
   assert.equal(leer("plugin/.claude-plugin/plugin.json").version, version);
   const args = leer("plugin/.mcp.json").mcpServers["moodle-student-bridge"].args;
   assert.ok(args.includes(`moodle-student-bridge@${version}`), "npx debe fijar la versión exacta del paquete");
+  assert.equal(leer("plugin-remoto/.claude-plugin/plugin.json").version, version);
   assert.equal(leer("manifest.json").icon, "icon.png");
 });

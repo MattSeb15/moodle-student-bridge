@@ -32,9 +32,10 @@ jobs:
           MAN=$(node -p "require('./manifest.json').version")
           SRV=$(grep -oP 'name: "moodle-student-bridge", version: "\K[^"]+' src/index.js)
           PLG=$(node -p "require('./plugin/.claude-plugin/plugin.json').version")
+          REM=$(node -p "require('./plugin-remoto/.claude-plugin/plugin.json').version")
           NPX=$(node -p "require('./plugin/.mcp.json').mcpServers['moodle-student-bridge'].args.find(a => a.startsWith('moodle-student-bridge@')).split('@')[1]")
-          echo "tag=$TAG package=$PKG manifest=$MAN server=$SRV plugin=$PLG npx=$NPX"
-          [ "$TAG" = "$PKG" ] && [ "$TAG" = "$MAN" ] && [ "$TAG" = "$SRV" ] && [ "$TAG" = "$PLG" ] && [ "$TAG" = "$NPX" ] || { echo "::error::Las versiones no coinciden con el tag"; exit 1; }
+          echo "tag=$TAG package=$PKG manifest=$MAN server=$SRV plugin=$PLG remoto=$REM npx=$NPX"
+          [ "$TAG" = "$PKG" ] && [ "$TAG" = "$MAN" ] && [ "$TAG" = "$SRV" ] && [ "$TAG" = "$PLG" ] && [ "$TAG" = "$REM" ] && [ "$TAG" = "$NPX" ] || { echo "::error::Las versiones no coinciden con el tag"; exit 1; }
 
       - run: npm ci
       - run: npm test
