@@ -63,7 +63,7 @@ Node.js 20.12+ is required. No build step: plain ES modules in `src/`.
 
 ## Releases (maintainers)
 
-1. Update `version` in `package.json`, `manifest.json`, `src/index.js` and `plugin/.claude-plugin/plugin.json`, and the pinned version in `plugin/.mcp.json` (`moodle-student-bridge@X.Y.Z`), and add an entry to `CHANGELOG.md`.
+1. Update `version` in `package.json`, `manifest.json`, `src/index.js`, `plugin/.claude-plugin/plugin.json` and `plugin-remoto/.claude-plugin/plugin.json`, and the pinned version in `plugin/.mcp.json` (`moodle-student-bridge@X.Y.Z`), and add an entry to `CHANGELOG.md`.
 2. `git tag vX.Y.Z && git push --tags`: the Release workflow runs the tests, builds the `.mcpb` from a
    clean checkout, publishes the package to npm with
    [Trusted Publishing](https://docs.npmjs.com/trusted-publishers) (no token; provenance is added

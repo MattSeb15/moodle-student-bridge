@@ -12,3 +12,4 @@ src/probar.js
 test/
 plugin/
 .claude-plugin/
+plugin-remoto/

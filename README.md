@@ -61,6 +61,7 @@ You need a Moodle token first ([step 1](#1-get-your-token), one command). Then p
 |---|---|---|
 | **Claude Desktop** | Download `moodle-student-bridge.mcpb` from the [latest release](https://github.com/MattSeb15/moodle-student-bridge/releases/latest), double-click it and paste your URL and token | [below](#2-connect-it-to-claude-or-another-mcp-client) |
 | **Claude Code (plugin)** | `/plugin install moodle-student-bridge --marketplace MattSeb15/moodle-student-bridge`; it asks for your URL and token | [plugin/README.md](plugin/README.md) |
+| **Claude Code (plugin, your remote server)** | `/plugin install moodle-student-bridge-remote --marketplace MattSeb15/moodle-student-bridge`; it asks for your server URL | [plugin-remoto/README.md](plugin-remoto/README.md) |
 | **Claude Code** | `claude mcp add moodle-student -e MOODLE_URL=… -e MOODLE_TOKEN=… -- npx -y moodle-student-bridge` | [below](#2-connect-it-to-claude-or-another-mcp-client) |
 | **claude.ai and the Claude phone app** | Deploy your own server (one click on Render) and add it as a custom connector | [docs/REMOTO.md](docs/REMOTO.md) |
 | **Gemini CLI, ChatGPT, VS Code, Cursor, LM Studio, Ollama…** | Standard MCP server over stdio or HTTP | [docs/CLIENTES.md](docs/CLIENTES.md) |
