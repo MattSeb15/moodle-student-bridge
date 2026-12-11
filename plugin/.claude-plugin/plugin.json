@@ -1,7 +1,7 @@
 {
   "name": "moodle-student-bridge",
   "displayName": "Moodle Student Bridge",
-  "version": "1.11.1",
+  "version": "1.12.0",
   "description": "Use Claude with your Moodle as a student: deadlines, assignments, grades, attendance, course files, forums and messages. Read-only by default; optional write mode always asks for confirmation.",
   "author": {
     "name": "MattSeb15",

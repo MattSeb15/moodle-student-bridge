@@ -1,6 +1,6 @@
 # Changelog
 
-## Sin publicar
+## 1.12.0 — 2026-12-11
 
 - **Plugin de Claude** en `plugin/` (servidor local con `npx`, versión fijada) y marketplace propio en
   `.claude-plugin/marketplace.json`: `/plugin install moodle-student-bridge --marketplace MattSeb15/moodle-student-bridge`.
