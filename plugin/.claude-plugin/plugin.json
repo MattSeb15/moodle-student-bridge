@@ -1,0 +1,67 @@
+{
+  "name": "moodle-student-bridge",
+  "displayName": "Moodle Student Bridge",
+  "version": "1.12.0",
+  "description": "Use Claude with your Moodle as a student: deadlines, assignments, grades, attendance, course files, forums and messages. Read-only by default; optional write mode always asks for confirmation.",
+  "author": {
+    "name": "MattSeb15",
+    "url": "https://github.com/MattSeb15"
+  },
+  "homepage": "https://github.com/MattSeb15/moodle-student-bridge#readme",
+  "repository": "https://github.com/MattSeb15/moodle-student-bridge",
+  "license": "MIT",
+  "keywords": ["moodle", "students", "lms", "assignments", "grades", "education"],
+  "icon": "./logo.png",
+  "documentationUrl": "https://github.com/MattSeb15/moodle-student-bridge#readme",
+  "supportUrl": "https://github.com/MattSeb15/moodle-student-bridge/issues",
+  "privacyPolicyUrl": "https://github.com/MattSeb15/moodle-student-bridge/blob/main/PRIVACY.md",
+  "userConfig": {
+    "moodle_url": {
+      "type": "string",
+      "title": "Moodle URL",
+      "description": "Your Moodle site, e.g. https://moodle.my-university.edu",
+      "required": true
+    },
+    "moodle_token": {
+      "type": "string",
+      "title": "Mobile app token",
+      "description": "Your personal token for the moodle_mobile_app service (see the README).",
+      "sensitive": true,
+      "required": true
+    },
+    "timezone": {
+      "type": "string",
+      "title": "Time zone",
+      "description": "IANA time zone used to show dates, e.g. America/Guayaquil. Leave empty to use your system's.",
+      "default": ""
+    },
+    "enable_write": {
+      "type": "boolean",
+      "title": "Enable write mode",
+      "description": "Allow submitting/editing/deleting assignment submissions, sending messages and forum posts. Every action shows a preview and needs explicit confirmation.",
+      "default": false
+    },
+    "anonymous": {
+      "type": "boolean",
+      "title": "Anonymous mode",
+      "description": "Show classmates to the AI as aliases (Estudiante-XXXX) instead of their names.",
+      "default": false
+    },
+    "pdf_pages_per_read": {
+      "type": "number",
+      "title": "Scanned PDF pages per read",
+      "description": "How many pages of a scanned PDF are sent to the AI as images in each call (1-20). Fewer pages use fewer tokens.",
+      "default": 5,
+      "min": 1,
+      "max": 20
+    },
+    "attendance_minimum": {
+      "type": "number",
+      "title": "Minimum attendance (%)",
+      "description": "Attendance percentage your institution requires; used to tell you how many absences you have left. Use 0 if there is no minimum.",
+      "default": 70,
+      "min": 0,
+      "max": 100
+    }
+  }
+}

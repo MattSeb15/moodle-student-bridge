@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="docs/img/logo.png" alt="Moodle Student Bridge" width="320">
+
 # 🎓 Moodle Student Bridge
 
 **Connect Claude (or any MCP client) to your Moodle as a student.**<br>
@@ -58,6 +60,7 @@ You need a Moodle token first ([step 1](#1-get-your-token), one command). Then p
 | Where | How | Guide |
 |---|---|---|
 | **Claude Desktop** | Download `moodle-student-bridge.mcpb` from the [latest release](https://github.com/MattSeb15/moodle-student-bridge/releases/latest), double-click it and paste your URL and token | [below](#2-connect-it-to-claude-or-another-mcp-client) |
+| **Claude Code (plugin)** | `/plugin install moodle-student-bridge --marketplace MattSeb15/moodle-student-bridge`; it asks for your URL and token | [plugin/README.md](plugin/README.md) |
 | **Claude Code** | `claude mcp add moodle-student -e MOODLE_URL=… -e MOODLE_TOKEN=… -- npx -y moodle-student-bridge` | [below](#2-connect-it-to-claude-or-another-mcp-client) |
 | **claude.ai and the Claude phone app** | Deploy your own server (one click on Render) and add it as a custom connector | [docs/REMOTO.md](docs/REMOTO.md) |
 | **Gemini CLI, ChatGPT, VS Code, Cursor, LM Studio, Ollama…** | Standard MCP server over stdio or HTTP | [docs/CLIENTES.md](docs/CLIENTES.md) |
@@ -357,7 +360,7 @@ Environment variables take precedence over `.env`.
   profiles, app data, the MCP's own files), even if Claude is tricked by a malicious document.
 - A closed allowlist of Moodle functions: in read-only mode no write function can be sent at all.
 - The token is scrubbed from every tool output, error and log.
-- See [SECURITY.md](SECURITY.md).
+- See [SECURITY.md](SECURITY.md) and the [privacy policy](PRIVACY.md).
 
 ## Development
 

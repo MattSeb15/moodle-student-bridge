@@ -22,6 +22,7 @@ import { claveToken, crearPersistencia } from "./credenciales.js";
 import { createHash } from "node:crypto";
 import { faltantes, funcionesDelSitio, noSoportadas, ocultarActivo } from "./compatibilidad.js";
 import { arbolNotas, enlaceNavegador, metaUi, registrarWidgets, sanear, vistaPrevia } from "./widgets.js";
+import { anotacionesDe } from "./anotaciones.js";
 
 cargarEnv();
 
@@ -92,7 +93,7 @@ const anonimo = new Anonimizador({
 });
 sitios.alCambiar.push(() => (anonimo.listoHasta = 0));
 
-const INFO_SERVIDOR = { name: "moodle-student-bridge", version: "1.11.1" };
+const INFO_SERVIDOR = { name: "moodle-student-bridge", version: "1.12.0" };
 const OPCIONES_SERVIDOR = {
     instructions:
       "Herramientas para el Moodle del estudiante. Las de lectura se pueden usar libremente. " +
@@ -144,7 +145,7 @@ export function crearServidor() {
   const s = new McpServer(INFO_SERVIDOR, OPCIONES_SERVIDOR);
   const registradas = new Map();
   for (const h of HERRAMIENTAS) {
-    const config = { description: h.descripcion, inputSchema: h.esquema, ...(h.ui ? { _meta: metaUi(h.ui) } : {}) };
+    const config = { title: anotacionesDe(h.nombre).title, description: h.descripcion, inputSchema: h.esquema, annotations: anotacionesDe(h.nombre), ...(h.ui ? { _meta: metaUi(h.ui) } : {}) };
     registradas.set(h.nombre, s.registerTool(h.nombre, config, h.manejar));
   }
   registrarWidgets(s);

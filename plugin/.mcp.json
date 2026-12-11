@@ -1,0 +1,17 @@
+{
+  "mcpServers": {
+    "moodle-student-bridge": {
+      "command": "npx",
+      "args": ["-y", "moodle-student-bridge@1.12.0"],
+      "env": {
+        "MOODLE_URL": "${user_config.moodle_url}",
+        "MOODLE_TOKEN": "${user_config.moodle_token}",
+        "MOODLE_TZ": "${user_config.timezone}",
+        "MOODLE_ESCRITURA": "${user_config.enable_write}",
+        "MOODLE_ANONIMO": "${user_config.anonymous}",
+        "MOODLE_PAGINAS_POR_LECTURA": "${user_config.pdf_pages_per_read}",
+        "MOODLE_ASISTENCIA_MINIMA": "${user_config.attendance_minimum}"
+      }
+    }
+  }
+}

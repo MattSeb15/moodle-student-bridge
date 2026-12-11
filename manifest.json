@@ -2,12 +2,20 @@
   "manifest_version": "0.2",
   "name": "moodle-student-bridge",
   "display_name": "Moodle Student Bridge",
-  "version": "1.11.1",
+  "version": "1.12.0",
   "description": "Connect Claude to your Moodle as a student: deadlines, assignments, quizzes, files, announcements and grades.",
   "long_description": "Uses your own Moodle mobile-app token (service moodle_mobile_app), so it works without an admin-issued API token. Read-only by default. Optional write mode (submit/edit/delete assignment submissions, messages, forum posts) always works in two steps: a preview with every check and warning, then an explicit confirmation code.",
   "author": {
     "name": "MattSeb15"
   },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/MattSeb15/moodle-student-bridge"
+  },
+  "homepage": "https://github.com/MattSeb15/moodle-student-bridge",
+  "documentation": "https://github.com/MattSeb15/moodle-student-bridge#readme",
+  "support": "https://github.com/MattSeb15/moodle-student-bridge/issues",
+  "icon": "icon.png",
   "license": "MIT",
   "keywords": [
     "moodle",
@@ -260,5 +268,8 @@
     "runtimes": {
       "node": ">=20.12.0"
     }
-  }
+  },
+  "privacy_policies": [
+    "https://github.com/MattSeb15/moodle-student-bridge/blob/main/PRIVACY.md"
+  ]
 }

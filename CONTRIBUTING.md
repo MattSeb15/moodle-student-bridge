@@ -59,11 +59,11 @@ Node.js 20.12+ is required. No build step: plain ES modules in `src/`.
 1. Fork and create a branch.
 2. `npm test` must pass.
 3. Describe what changed and how you tested it, and say which Moodle version you tried it on, if any.
-4. If you add a tool, update the tables in `README.md`/`README.es.md` and the `tools` list in `manifest.json`.
+4. If you add a tool, update the tables in `README.md`/`README.es.md`, the `tools` list in `manifest.json` and its title and hints in `src/anotaciones.js`.
 
 ## Releases (maintainers)
 
-1. Update `version` in `package.json`, `manifest.json` and `src/index.js`, and add an entry to `CHANGELOG.md`.
+1. Update `version` in `package.json`, `manifest.json`, `src/index.js` and `plugin/.claude-plugin/plugin.json`, and the pinned version in `plugin/.mcp.json` (`moodle-student-bridge@X.Y.Z`), and add an entry to `CHANGELOG.md`.
 2. `git tag vX.Y.Z && git push --tags`: the Release workflow runs the tests, builds the `.mcpb` from a
    clean checkout, publishes the package to npm with
    [Trusted Publishing](https://docs.npmjs.com/trusted-publishers) (no token; provenance is added
